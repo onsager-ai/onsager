@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="Onsager AI">
+  <title>Onsager AI</title>
+  <style>
+    :root { color: #111111; }
+    @media (prefers-color-scheme: dark) { :root { color: #f2f2f2; } }
+  </style>
+  <g fill="currentColor">
+    <rect x="2" y="2" width="7" height="7"/>
+    <rect x="23" y="2" width="7" height="7"/>
+    <rect x="2" y="23" width="7" height="7"/>
+    <rect x="23" y="23" width="7" height="7"/>
+    <rect x="11" y="11" width="10" height="10"/>
+  </g>
+</svg>
