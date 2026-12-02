@@ -26,6 +26,10 @@ Small, composable open-source tools for AI-assisted engineering.
 - [brand/favicon.svg](brand/favicon.svg)
 - [brand/tokens.md](brand/tokens.md)
 
+## Guidelines
+
+- [UI Aesthetics Guidelines](docs/ui-aesthetics-guidelines.md)
+
 ## How we build
 
 - Local-first where possible.

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 650" role="img" aria-labelledby="title desc">
+<title id="title">Balanced geometry versus mismatched geometry</title>
+<desc id="desc">Stacked comparison of concentric card radii, proportionate buttons, and clean versus clipped grouped controls.</desc>
+<rect width="360" height="650" fill="#f8fafc"/>
+<text id="title-visible" x="18" y="28" font-family="Arial,sans-serif" font-size="17" font-weight="600" fill="#0f172a">Geometry &amp; radius</text>
+<rect x="12" y="42" width="336" height="280" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="24" y="68" font-family="Arial,sans-serif" font-size="15" font-weight="600" fill="#166534">Good · concentric and proportional</text>
+<rect x="24" y="82" width="68" height="42" rx="12" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+<rect x="32" y="90" width="52" height="26" rx="4" fill="#ffffff" stroke="#94a3b8"/>
+<text x="104" y="99" font-family="Arial,sans-serif" font-size="15" fill="#475569">12 − 8 padding</text>
+<text x="104" y="118" font-family="Arial,sans-serif" font-size="15" fill="#475569">= 4 px inner radius</text>
+<rect x="24" y="137" width="124" height="36" rx="8" fill="#1d4ed8"/>
+<text x="86" y="160" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="500" fill="#ffffff">Save changes</text>
+<text x="170" y="151" font-family="Arial,sans-serif" font-size="15" fill="#475569">36 high · 8 × 16 pad</text>
+<text x="170" y="170" font-family="Arial,sans-serif" font-size="15" fill="#475569">8 px radius</text>
+<rect x="32" y="190" width="144" height="28" rx="8" fill="#e2e8f0"/>
+<path d="M40 190 H78 V218 H40 Q32 218 32 210 V198 Q32 190 40 190 Z" fill="#dbeafe" stroke="#93c5fd"/>
+<path d="M78 194 H126 V214 H78 Z" fill="#ffffff" stroke="#cbd5e1"/>
+<path d="M126 194 H168 Q172 194 172 198 V210 Q172 214 168 214 H126 Z" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="24" y="250" font-family="Arial,sans-serif" font-size="15" fill="#475569">Group: square inner joins,</text>
+<text x="24" y="270" font-family="Arial,sans-serif" font-size="15" fill="#475569">rounded outer corners only.</text>
+<rect x="12" y="334" width="336" height="280" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="24" y="360" font-family="Arial,sans-serif" font-size="15" font-weight="600" fill="#b91c1c">Avoid · pinched and clipped</text>
+<rect x="24" y="374" width="68" height="42" rx="10" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+<rect x="32" y="382" width="52" height="26" rx="10" fill="#ffffff" stroke="#ef4444"/>
+<text x="104" y="391" font-family="Arial,sans-serif" font-size="15" fill="#475569">10 inside 10 px</text>
+<text x="104" y="410" font-family="Arial,sans-serif" font-size="15" fill="#475569">pinches at 8 px inset</text>
+<rect x="24" y="429" width="136" height="40" rx="20" fill="#1d4ed8"/>
+<text x="43" y="454" font-family="Arial,sans-serif" font-size="15" font-weight="500" fill="#ffffff">Save changes</text>
+<text x="170" y="443" font-family="Arial,sans-serif" font-size="15" fill="#475569">40 high · uneven pad</text>
+<text x="170" y="462" font-family="Arial,sans-serif" font-size="15" fill="#475569">pill corners</text>
+<rect x="32" y="486" width="144" height="32" rx="7" fill="#e2e8f0"/>
+<rect x="32" y="486" width="50" height="32" rx="10" fill="#dbeafe" stroke="#ef4444"/>
+<rect x="78" y="486" width="52" height="32" rx="10" fill="#ffffff" stroke="#ef4444"/>
+<rect x="126" y="486" width="50" height="32" rx="10" fill="#ffffff" stroke="#ef4444"/>
+<text x="24" y="550" font-family="Arial,sans-serif" font-size="15" fill="#475569">Child corners clip at group edges.</text>
+<text x="24" y="580" font-family="Arial,sans-serif" font-size="15" fill="#475569">Scale radius to size; align padding.</text>
+</svg>
