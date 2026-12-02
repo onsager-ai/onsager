@@ -1,0 +1,82 @@
+# Onsager UI Aesthetics Guidelines
+Date: 2026-12-02 · Status: owner-approved · Topic: Product & Launch · Request ID: 3cbc4675:1077, 1092
+Mirror of [onsager-ai/hayek#22](https://github.com/onsager-ai/hayek/pull/22), merged at `8890f28e2cb3b95e9058ec4cd22aba444b2b9119`.
+
+## 1. Question
+
+How can Onsager UIs feel polished while preserving styles people like?
+
+## 2. Answer
+
+**Apply shared tokens and a 12-item checklist while preserving existing styles. Direction work starts with an interactive mockup. Polish skips mockups and ships in small PRs after CI, independent review, screenshots, and recorded rollback; the owner reviews on-device after shipping. Ostrom's #882 live style is owner-accepted and needs no blanket radius rework.**
+
+- **Principles:** hierarchy, restraint, consistency, and optical balance; preserve house style.
+- **Tokens:** 4 px grid, size-scaled radii, 15 px minimum text, quiet neutrals, selective fills.
+- **Gate:** 12 yes/no checks and matched phone/desktop, light/dark screenshots for internal review and rollback.
+- **Practice:** direction work (new screen, redesign, or unclear direction) gets an interactive mockup; polish gets no mockup and ships under the process below.
+
+## 3. Why
+
+### 3.1 Principles and references (short)
+
+- **Visual hierarchy:** distinguish primary, secondary, and metadata levels with size, muted tone, and selective `400`/`500`/`600` weight—not uniform bold. ([Refactoring UI](https://refactoringui.com/); [Apple HIG Typography](https://developer.apple.com/design/human-interface-guidelines/typography); [Material 3 Typography](https://m3.material.io/styles/typography/overview))
+- **Restraint / color:** neutral surfaces and hairline borders carry structure; reserve semantic color for genuine alerts or the single primary action, and keep appearance parity across themes. ([Vercel Geist](https://vercel.com/geist/introduction); [Linear UI redesign](https://linear.app/now/how-we-redesigned-the-linear-ui); [Stripe accessible color systems](https://stripe.com/blog/accessible-color-systems); [Apple HIG Color](https://developer.apple.com/design/human-interface-guidelines/color))
+- **Consistency:** use one shape family per row/group, equal padding for equal controls, and a shared spacing scale across Ostrom, Semon, Kirzner, AWB, and artifacts. ([Apple HIG Layout](https://developer.apple.com/design/human-interface-guidelines/layout); [Material 3 Shape](https://m3.material.io/styles/shape/corner-radius-scale))
+- **Optical balance:** use concentric nested radii, proportional button padding, aligned baselines, and tabular numerals. The formula, padding ratios, and numeric token defaults below are **Onsager house rules**, informed by Apple HIG, Material 3, Refactoring UI, Geist, Linear, and Stripe; they are not verbatim rules from Apple HIG Color. Magpie's calm light sidebar, single primary button, and plain-English 2-step onboarding; T3 Code's uniform thread status, hairline borders, and restrained dark/light surfaces; and Ostrom's PWA v2 patterns—quiet neutral cards, fine borders, compact Decision Inbox cards, and semantic light/dark theme tokens—are useful product references. ([Magpie](https://usemagpie.ai/); [Magpie source](https://github.com/yetone/magpie); [T3 Code](https://github.com/pingdotgg/t3code); [Ostrom](https://github.com/onsager-ai/ostrom/tree/dcb30ef2510e3aa59a22605a43429f10ed91bc1e))
+
+### 3.2 Concrete rules (quick-reference tokens)
+
+| Area | Rule |
+| --- | --- |
+| **Spacing** | Onsager house rule: a **4 px layout grid**, with **2 px increments for compact control padding**. Use `4, 8, 12, 16, 20, 24, 32 px` for layout spacing; compact `28–32 px` controls use `6×12 px`, default `36–40 px` controls use `8×16 px`, and touch/large `44 px` controls use `10×20 px`. Keep horizontal:vertical padding at `1.5:1–2:1`. Equal controls in a row share height and padding. Card padding (`16–20 px`) stays tighter than the outer section gap (`24–32 px`). |
+| **Radius** | Default for new or updated controls: scale to element size. Compact badges/tags: `4–6 px`; inputs/buttons: `6–8 px`; cards/panels: `10–12 px`; modals/sheets: `12–16 px`. For concentric curves, **`inner = outer − padding`**. If `outer − padding` would become `≤ 0` or lose the intended curve, increase the outer radius or reduce the inset rather than overriding concentricity. Pills (`9999 px`) are only for single-line compact chips/status pills/small toggles `≤ 28 px` tall; never tall buttons `≥ 36 px`, multi-line actions, inputs, or cards. Groups use one shape family per row/segmented group, with outer-only radii at first/last items or separated items; never let `overflow: hidden` slice a child corner. Ostrom's live style in #882 is owner-accepted and needs no blanket radius rework; #883 is on hold. |
+| **Typography** | Onsager house rule: body text and interactive controls `15–16 px` (15 px hard minimum); card titles `17–18 px` (`600` Semibold); section headings `20–22 px` (`600` Semibold); page titles `24–28 px` (`600` Semibold). Lanes with existing semantic typography tokens should map them to these minimums/steps rather than invent parallel scales. `400` Regular for body, descriptions, and table cells; `500` Medium for buttons, nav, and form labels; `600` Semibold only for titles, card headings, or primary KPI values (max **1–2 anchors per card**). Avoid `700`+ bold spam. Line height: `1.45–1.55` prose; `1.2–1.3` headings. Use `tabular-nums` for numbers, costs, and timestamps. |
+| **Color** | Neutral surfaces and subtle `1 px` hairline borders provide structure. Semantic fills only for a primary action or an alert/status needing attention; max **1 primary filled CTA per view**. Passive tags, categories, and neutral counts use plain text or subtle outline/ghost treatment, never filled badge soup. WCAG 2.1 AA: **4.5:1** for normal text, **3:1** for large text (at least `18 pt` / `24 px`, or at least `14 pt` / `18.67 px` when bold) ([SC 1.4.3](https://www.w3.org/WAI/WCAG21/Understanding/contrast-minimum)), and **3:1** against adjacent colors for visual information needed to identify UI controls and states ([SC 1.4.11](https://www.w3.org/WAI/WCAG21/Understanding/non-text-contrast)). |
+| **Density, alignment, light/dark parity** | Keep shared left alignment axes and align baselines on label/value rows. Use a fluid single column at `360–390 px` with no horizontal scroll and at most 2 cards/row at `728 px`. Use semantic theme tokens on every surface; visually inspect both light and dark themes. |
+
+![Good and bad geometry, radius, buttons, and grouped controls](assets/ui-aesthetics-guidelines/geometry-and-radius.svg)
+
+![Good and bad hierarchy, typography, and badge restraint](assets/ui-aesthetics-guidelines/hierarchy-and-badges.svg)
+
+### 3.3 Pre-ship internal UI review checklist (12 yes/no checks)
+
+| # | Check (must be Yes before shipping) | Fails when… |
+| --- | --- | --- |
+| 1 | Start with the live screen and fix imbalance inside its existing style. | An unrequested redesign replaces the current style. |
+| 2 | Spacing follows a 4 px layout grid, with compact control padding in 2 px increments. | Spacing is arbitrary, inconsistent, or compact padding breaks the grid increments. |
+| 3 | Equal controls share height and padding; horizontal:vertical is `1.5:1–2:1`. | Same-row controls have mismatched dimensions or lopsided padding. |
+| 4 | For new or updated controls, radius follows the size-scaled defaults; existing live styles are assessed in context. | New or updated controls use radii without regard to element size. |
+| 5 | For concentric curves, `inner = outer − padding`; if the result is `≤ 0` or loses the intended curve, increase outer radius or reduce the inset. | Nested curves pinch or do not stay concentric. |
+| 6 | No `9999 px` pills appear on tall buttons (`≥ 36 px`), inputs, or cards. | A tall or large control has pill corners. |
+| 7 | Each row/group uses one shape family and has no clipped corners. | Segmented/grouped controls clip child corners. |
+| 8 | Bold/semibold is earned: ≤ 1–2 semibold anchors/card, regular `400` body. | Everything is bold or too many anchors compete. |
+| 9 | Body/interactive text is `≥ 15 px`, prose line-height `1.45–1.55`, metrics use `tabular-nums`. | Text is tiny, cramped, or metrics jitter. |
+| 10 | Semantic fills serve only a primary CTA or active alert/status; ≤ 1 primary fill/view. | Filled badge soup competes with the action. |
+| 11 | In both light and dark themes, verify WCAG 2.1 AA contrast: `≥ 4.5:1` normal text, `≥ 3:1` large text, and `≥ 3:1` UI controls/states against adjacent colors ([SC 1.4.3 Contrast (Minimum)](https://www.w3.org/WAI/WCAG21/Understanding/contrast-minimum); [SC 1.4.11 Non-text Contrast](https://www.w3.org/WAI/WCAG21/Understanding/non-text-contrast)). | Either theme misses any threshold or was not checked. |
+| 12 | At `390 px` there is zero horizontal overflow; at `728 px`+ alignment is clean at 1–2 columns; matched before/after screenshots are attached for internal review and rollback. | Overflow, broken alignment, or missing matched evidence remains. |
+
+### 3.4 Review and shipping process
+
+1. **Choose the path:** direction work (new screen, redesign, or unclear direction) starts with an interactive mockup; get owner agreement on direction before implementation. Polish within a settled direction gets no mockup.
+2. **Review polish internally:** capture matched before/after phone/desktop and light/dark screenshots; pass all 12 checks and independent review, with CI green and a recorded rollback step before shipping.
+3. **Ship and review:** ship polish in small PRs to live after those gates. The owner reviews polish on their device after it ships; feedback becomes the next PR.
+4. **Preserve and apply the style:** use the size-scaled radius rule as the default for new or updated controls. Ostrom's live style in #882 is owner-accepted and does not need blanket radius rework; #883 is on hold. Other spacing, weight, and badge work stays within existing product styles.
+5. **Single cross-lane source of truth:** publish this brief in `onsager-ai/hayek` and mirror a clean copy to `onsager-ai/onsager/docs/ui-aesthetics-guidelines.md`, linked from the org hub README, for Ostrom, Semon, Kirzner, AWB, and artifact templates.
+
+## 4. What it means for us
+
+- **Ostrom:** its live style in #882 is owner-accepted; apply size-scaled radii by default to new or updated controls, with no blanket radius rework. #883 is on hold.
+- **Semon:** align metric tables, use `tabular-nums`, and quiet passive tags.
+- **Kirzner:** balance card spacing, corners, and primary CTAs.
+- **AWB pages and inline HTML/SVG artifacts:** share the 15 px minimum, geometry/color tokens, and light/dark parity rules.
+- **`onsager-ai/onsager` org hub:** host the discovery copy linked from its README.
+
+## 5. Proposals and tradeoffs
+
+1. **[Proposal]** Adopt these guidelines as Onsager's cross-lane UI standard and mirror them to `onsager-ai/onsager/docs/ui-aesthetics-guidelines.md` (linked from the org hub README). **Tradeoff:** one shared baseline limits local variation; exceptions need to be explicit. **Worker runs:** 1. **Wall-clock:** 2 hours. **Wait:** one review cycle for owner decision.
+2. **[Proposal]** Enforce the 12-item yes/no checklist and matched before/after screenshots (light + dark, phone + desktop) as internal review and rollback evidence on UI PRs across Ostrom, Semon, Kirzner, and AWB. Direction work starts with an interactive mockup; polish gets no mockup, ships in small PRs after CI, independent review, the screenshot gate, and a recorded rollback step, then the owner reviews on their device. **Tradeoff:** adds capture/review time to each UI PR. **Worker runs:** 1 per UI PR. **Wall-clock:** 1 hour per PR. **Wait:** one review cycle per PR.
+3. **[Proposal]** Run one bounded Ostrom polish pass within its owner-accepted live style (#882); #883 remains on hold. Apply size-scaled radii by default to new or updated controls, without blanket radius rework; address only measured padding, tall-pill, bold, and filled-badge issues. Use internal before/after screenshots for the 12-check gate and recorded rollback step, ship in a small PR after CI and independent review, then have the owner review on their device. **Tradeoff:** improvements stay limited to observed imbalance; broader redesign ideas wait. **Worker runs:** 1. **Wall-clock:** 4 hours. **Wait:** one review cycle per PR.
+
+## 6. Sources
+
+**Pinned internal revisions:** [onsager-ai/ostrom `dcb30ef2510e3aa59a22605a43429f10ed91bc1e`](https://github.com/onsager-ai/ostrom/tree/dcb30ef2510e3aa59a22605a43429f10ed91bc1e); [onsager-ai/onsager `23016376a54a407c446ffb81dac13d1171178760`](https://github.com/onsager-ai/onsager/tree/23016376a54a407c446ffb81dac13d1171178760); [onsager-ai/hayek `8bb2c0d9bc53a39d54464f582ba13a2b4dc615a4`](https://github.com/onsager-ai/hayek/tree/8bb2c0d9bc53a39d54464f582ba13a2b4dc615a4).
