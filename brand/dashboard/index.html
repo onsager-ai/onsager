@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Duhem dashboard layouts</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="layout.css">
+</head>
+<body style="margin: 0">
+  <div id="dashboard"></div>
+  <noscript>The dashboard example requires JavaScript.</noscript>
+  <script type="module">
+    import { mountDashboard } from './layout.js';
+    import { example } from './example.js';
+
+    const theme = new URL(location.href).searchParams.get('theme');
+    if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+
+    mountDashboard(document.getElementById('dashboard'), example, {
+      reference: { sheet: '../token-sheet.html', tokens: '../tokens.md' },
+    });
+  </script>
+</body>
+</html>

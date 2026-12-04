@@ -40,3 +40,24 @@ Across canvas, card, and raised surfaces, the four chart colors measure 5.26–7
 ## Earlier vendored tokens
 
 These files supersede the earlier vendored token set as the shared reference for new adoption. They preserve the spacing scale, 44 px touch targets, and system preference with explicit light and dark overrides. They introduce a new property namespace and palette, and the CSS runs directly in the browser. Existing vendored consumers keep their pinned behavior and can migrate by mapping roles and checking their rendered surfaces. They may still rely on the earlier base styles, utilities, and workflow status roles.
+
+## Duhem dashboard layouts
+
+The [dashboard example](dashboard/index.html) shows Overview, Verifications,
+run summaries, and check evidence using the shared tokens. It uses fictional
+records. Browse the run list to open a passing, failed, or inconclusive run,
+or select a verification to see its recent runs.
+
+Serve the checkout with any static HTTP server to run the example. For
+example, run `python3 -m http.server --bind 127.0.0.1 8000` from the checkout
+and open `http://127.0.0.1:8000/brand/token-sheet.html`. The link carries the
+token sheet's explicit theme selection to the dashboard.
+
+To reuse the layouts, load `tokens.css` and `dashboard/layout.css`, import
+`mountDashboard` from `dashboard/layout.js`, and call it with a root element
+and a `{ verifications }` object. [The example data](dashboard/example.js)
+shows the input shape. Supply the report's stored verdicts, UTC timestamps,
+criteria, checks, and evidence. Verification and run IDs must be unique and
+check IDs must be unique within each criterion. The returned cleanup function
+removes the listeners for the mount. The reference app uses the page hash for
+navigation and expects a host page that dedicates its hash to the dashboard.

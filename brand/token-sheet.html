@@ -66,7 +66,7 @@ nav { width: min(360px, 100%); display: grid; grid-template-columns: repeat(3, m
     <rect x="2" y="23" width="7" height="7"/>
     <rect x="23" y="23" width="7" height="7"/>
     <rect x="11" y="11" width="10" height="10"/>
-  </g></svg>Onsager UI tokens</h1><p>Proposed defaults for light and dark interfaces</p></div>
+  </g></svg>Onsager UI tokens</h1><p>Proposed defaults for light and dark interfaces</p><p><a id="dashboard-example" href="dashboard/">Duhem dashboard layouts</a></p></div>
     <label class="theme">Theme <select id="theme">
       <option value="">System</option><option value="light">Light</option><option value="dark">Dark</option>
     </select></label>
@@ -140,9 +140,11 @@ nav { width: min(360px, 100%); display: grid; grid-template-columns: repeat(3, m
 </main>
 <script>
   const theme = document.getElementById('theme');
+  const dashboardExample = document.getElementById('dashboard-example');
   theme.addEventListener('change', () => {
     if (theme.value) document.documentElement.dataset.theme = theme.value;
     else delete document.documentElement.dataset.theme;
+    dashboardExample.href = theme.value ? 'dashboard/?theme=' + theme.value : 'dashboard/';
   });
 
   const tabs = [...document.querySelectorAll('.tab')];
