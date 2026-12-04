@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Onsager UI tokens</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-padding-block: 20px; }
+body { margin: 0; background: var(--onsager-canvas); color: var(--onsager-ink); font: var(--onsager-font-size-body)/var(--onsager-line-height-body) var(--onsager-font-sans); font-variant-numeric: tabular-nums; }
+main { max-width: 900px; margin-inline: auto; padding: 24px clamp(16px, 4vw, 32px) 32px; }
+header { display: grid; align-items: end; gap: 12px; margin-bottom: 24px; }
+h1, h2, h3, p, figure { margin: 0; }
+h1, h2, h3 { line-height: 1.22; }
+h1 { font-size: clamp(1.75rem, 5vw, 2.5rem); letter-spacing: -.035em; }
+h2 { font-size: var(--onsager-font-size-section-title); }
+h3 { font-size: var(--onsager-font-size-card-title); }
+header p, .description { color: var(--onsager-muted); }
+a { color: var(--onsager-link); text-underline-offset: .2em; }
+:focus-visible { outline: var(--onsager-focus-width) solid var(--onsager-focus); outline-offset: var(--onsager-focus-offset); }
+select, button, .tab { font: inherit; font-size: var(--onsager-font-size-control); }
+select, button { min-height: var(--onsager-size-target); border-radius: var(--onsager-radius-control); border: 1px solid var(--onsager-muted); color: var(--onsager-ink); background: var(--onsager-surface); padding: 6px 12px; }
+button { cursor: pointer; }
+.theme { display: flex; flex-wrap: wrap; align-items: center; gap: var(--onsager-space-2); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); gap: var(--onsager-space-3); }
+.card, .secondary { min-width: 0; overflow-wrap: anywhere; padding: var(--onsager-space-4); border-radius: var(--onsager-radius-card); }
+.card { display: grid; align-content: start; gap: var(--onsager-space-3); background: var(--onsager-surface); border: 1px solid var(--onsager-hairline); }
+.secondary { display: grid; gap: var(--onsager-space-2); background: var(--onsager-raised); }
+.row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--onsager-space-2); }
+.mark { display: inline-block; width: .8em; height: .8em; color: var(--onsager-mark); margin-inline-end: .25em; }
+.swatches { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.swatches > div { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; gap: 6px; }
+.swatch { width: 20px; height: 20px; border-radius: 4px; border: 1px solid var(--onsager-hairline); background: var(--swatch); }
+.sample-focus { outline: var(--onsager-focus-width) solid var(--onsager-focus); outline-offset: var(--onsager-focus-offset); margin: 4px; }
+.badge { padding: 3px var(--onsager-space-2); border-radius: var(--onsager-radius-badge); color: var(--tone); background: var(--wash); font-size: var(--onsager-font-size-control); }
+.good { --tone: var(--onsager-status-good); --wash: var(--onsager-status-good-fill); }
+.watch { --tone: var(--onsager-status-watch); --wash: var(--onsager-status-watch-fill); }
+.bad { --tone: var(--onsager-status-bad); --wash: var(--onsager-status-bad-fill); }
+.unmeasured { --tone: var(--onsager-status-not-measured); --wash: var(--onsager-status-not-measured-fill); }
+.pill, .tab { border-radius: var(--onsager-radius-pill); }
+.pill[aria-pressed="true"], .tab[aria-current="location"] { background: var(--onsager-ink); color: var(--onsager-surface); border-color: var(--onsager-ink); }
+.plot { --track: var(--onsager-raised); display: grid; gap: 8px; }
+.plot-row { display: grid; grid-template-columns: minmax(70px, 1fr) 2fr 2ch; gap: 8px; align-items: center; }
+.track { display: block; height: 9px; background: var(--track); border-radius: var(--onsager-radius-pill); }
+.bar { display: block; width: var(--share); height: 100%; border-radius: inherit; background: var(--series); }
+.appearances { display: grid; gap: 8px; }
+.skeleton { display: grid; gap: 8px; }
+.skeleton span { height: 12px; display: block; width: var(--w); background: color-mix(in srgb, var(--onsager-muted) 28%, var(--onsager-raised)); border-radius: var(--onsager-radius-pill); }
+progress { width: 100%; height: 10px; appearance: none; accent-color: var(--onsager-link); border: 0; border-radius: var(--onsager-radius-pill); overflow: hidden; background: var(--onsager-raised); }
+progress::-webkit-progress-bar { background: var(--onsager-raised); }
+progress::-webkit-progress-value { background: var(--onsager-link); }
+progress::-moz-progress-bar { background: var(--onsager-link); }
+nav { width: min(360px, 100%); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: var(--onsager-radius-pill); border: 1px solid var(--onsager-hairline); background: var(--onsager-chrome); backdrop-filter: var(--onsager-chrome-filter); box-shadow: var(--onsager-shadow-overlay); }
+.tab { text-align: center; display: grid; place-items: center; min-height: var(--onsager-size-target); color: var(--onsager-ink); text-decoration: none; }
+@media (min-width: 650px) { header { grid-template-columns: 1fr auto; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1><svg class="mark" aria-hidden="true" viewBox="0 0 32 32"><g fill="currentColor">
+    <rect x="2" y="2" width="7" height="7"/>
+    <rect x="23" y="2" width="7" height="7"/>
+    <rect x="2" y="23" width="7" height="7"/>
+    <rect x="23" y="23" width="7" height="7"/>
+    <rect x="11" y="11" width="10" height="10"/>
+  </g></svg>Onsager UI tokens</h1><p>Proposed defaults for light and dark interfaces</p></div>
+    <label class="theme">Theme <select id="theme">
+      <option value="">System</option><option value="light">Light</option><option value="dark">Dark</option>
+    </select></label>
+  </header>
+  <div class="grid">
+    <section id="palette" class="card">
+      <h2>Palette and type</h2>
+      <div class="swatches">
+        <div><span class="swatch" style="--swatch: var(--onsager-canvas)"></span>Canvas</div>
+        <div><span class="swatch" style="--swatch: var(--onsager-surface)"></span>Surface</div>
+        <div><span class="swatch" style="--swatch: var(--onsager-raised)"></span>Raised</div>
+        <div><span class="swatch" style="--swatch: var(--onsager-ink)"></span>Ink</div>
+        <div><span class="swatch" style="--swatch: var(--onsager-muted)"></span>Muted</div>
+        <div><span class="swatch" style="--swatch: var(--onsager-border)"></span>Border</div>
+      </div>
+      <h3>Card title</h3><p>Body text and <span class="description">secondary detail</span></p>
+    </section>
+    <section class="card">
+      <h2>Links and focus</h2>
+      <p>Read the <a href="#chart">chart series and values</a>.</p>
+      <div class="row"><button class="sample-focus" type="button" id="focus-sample">Focus example</button></div>
+      <p id="focus-state" class="description" role="status">The visible outline shows the keyboard focus style.</p>
+    </section>
+    <section class="card">
+      <h2>Status badges</h2>
+      <div class="row"><span class="badge good">Good</span><span class="badge watch">Watch</span><span class="badge bad">Bad</span><span class="badge unmeasured">Not measured</span></div>
+      <p class="description">Use the outcome or observation as the badge label.</p>
+    </section>
+    <section class="card">
+      <h2>Pills and filters</h2>
+      <div class="row" role="group" aria-label="Result filter">
+        <button class="pill" type="button" data-result="All" aria-pressed="true">All</button>
+        <button class="pill" type="button" data-result="Passed" aria-pressed="false">Passed</button>
+        <button class="pill" type="button" data-result="Failed" aria-pressed="false">Failed</button>
+      </div>
+      <p id="filter-state" class="description" role="status">12 results</p>
+    </section>
+    <section id="chart" class="card">
+      <h2>Chart series</h2>
+      <figure aria-label="Sample checks by category" class="plot">
+        <div class="plot-row" style="--series: var(--onsager-chart-1); --share: 92%"><span>API</span><span class="track" aria-hidden="true"><span class="bar"></span></span><span>11</span></div>
+        <div class="plot-row" style="--series: var(--onsager-chart-2); --share: 67%"><span>Browser</span><span class="track" aria-hidden="true"><span class="bar"></span></span><span>8</span></div>
+        <div class="plot-row" style="--series: var(--onsager-chart-3); --share: 50%"><span>CLI</span><span class="track" aria-hidden="true"><span class="bar"></span></span><span>6</span></div>
+        <div class="plot-row" style="--series: var(--onsager-chart-4); --share: 33%"><span>Files</span><span class="track" aria-hidden="true"><span class="bar"></span></span><span>4</span></div>
+      </figure>
+      <p class="description">Each bar is labeled with its category and value.</p>
+    </section>
+    <section class="card">
+      <h2>Cards and empty states</h2>
+      <div class="secondary"><h3>No results found</h3><p class="description">No runs match the current filters.</p><div><button type="button" id="reset">Clear filters</button></div></div>
+      <p id="reset-state" role="status" hidden>Filters cleared.</p>
+    </section>
+    <section id="feedback" class="card">
+      <h2>Loading and progress</h2>
+      <div class="secondary">
+        <p role="status">Loading recent checks…</p>
+        <div class="skeleton" aria-hidden="true"><span style="--w: 90%"></span><span style="--w: 66%"></span><span style="--w: 78%"></span></div>
+      </div>
+      <div class="appearances"><label for="progress">Uploading evidence · 3 of 5 files</label><progress id="progress" value="3" max="5">3 of 5</progress></div>
+    </section>
+    <section class="card">
+      <h2>Bottom tabs</h2>
+      <p class="description">Each tab names its destination and the current tab has a distinct fill.</p>
+      <nav aria-label="Token sheet sections">
+        <a class="tab" href="#palette" aria-current="location">Palette</a>
+        <a class="tab" href="#chart">Charts</a>
+        <a class="tab" href="#feedback">Feedback</a>
+      </nav>
+    </section>
+  </div>
+</main>
+<script>
+  const theme = document.getElementById('theme');
+  theme.addEventListener('change', () => {
+    if (theme.value) document.documentElement.dataset.theme = theme.value;
+    else delete document.documentElement.dataset.theme;
+  });
+
+  const tabs = [...document.querySelectorAll('.tab')];
+  function selectTab() {
+    const active = tabs.find(tab => tab.hash === location.hash) ?? tabs[0];
+    for (const tab of tabs) {
+      if (tab === active) tab.setAttribute('aria-current', 'location');
+      else tab.removeAttribute('aria-current');
+    }
+  }
+  window.addEventListener('hashchange', selectTab);
+  selectTab();
+
+  const filters = [...document.querySelectorAll('[data-result]')];
+  const results = { All: 12, Passed: 9, Failed: 3 };
+  function selectFilter(selected) {
+    for (const filter of filters) filter.setAttribute('aria-pressed', String(filter === selected));
+    document.getElementById('filter-state').textContent = results[selected.dataset.result] + ' results';
+  }
+  for (const filter of filters) filter.addEventListener('click', () => selectFilter(filter));
+
+  document.getElementById('reset').addEventListener('click', () => {
+    selectFilter(filters[0]);
+    document.getElementById('reset-state').hidden = false;
+  });
+  document.getElementById('focus-sample').addEventListener('click', () => {
+    document.getElementById('focus-state').textContent = 'Focus example activated.';
+  });
+</script>
+</body>
+</html>
