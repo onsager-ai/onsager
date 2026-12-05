@@ -38,7 +38,7 @@ function fixture(title, phone) {
   <div data-ui-shell>
   <header data-ui-topbar>
     <span data-ui-topbar-slot="brand" data-ui-brand="${brand}" aria-label="Sample product">◆</span>
-    <h1 data-ui-topbar-slot="title">${glyph}${label(title)}</h1>
+    <h1 data-ui-topbar-slot="title" data-ui-page-header>${glyph}${label(title)}</h1>
     ${phone
       ? '<button data-ui-topbar-slot="overflow" aria-controls="controls-panel" aria-expanded="false">More controls</button>'
       : `<div data-ui-topbar-slot="controls">${folded.map(({name}) => action(name)).join('')}</div>`}
@@ -49,9 +49,14 @@ function fixture(title, phone) {
   <main>
     <p data-ui-freshness>Updated just now</p>
     <h2>${glyph}${label('Overview')}</h2>
-    <h2 data-ui-icon-omit="The adjacent heading already identifies the context">${label('Details')}</h2>
+    <section aria-label="Publication list">
+      <header class="publication-head">
+        <h2 data-ui-icon-omit="The adjacent heading already identifies the context">${label('Details')}</h2>
+      </header>
+      <nav aria-label="Publication filters"><a href="#posts">${glyph}${label('Posts')}</a></nav>
+    </section>
   </main>
-  <nav aria-label="Pages">
+  <nav data-ui-navigation aria-label="Pages">
     <a href="/lanes">${glyph}${label('Lanes')}</a>
     <a href="/more">${glyph}${label('More')}</a>
   </nav>
@@ -101,7 +106,7 @@ for (const engine of [chromium, webkit]) {
               if (reference) assertTopbarAlignment(reference, current);
               else reference = current;
               await assertIcons(page.getByRole('heading'), { set });
-              await assertIcons(page.getByRole('navigation').getByRole('link'), { set, tabs: phone });
+              await assertIcons(page.getByRole('navigation', { name: 'Pages' }).getByRole('link'), { set, tabs: phone });
               if (phone) {
                 await page.getByRole('button', { name: 'More controls' }).click();
                 await assertIcons(page.locator('[data-ui-topbar-overflow]').getByRole('button'), { set });
@@ -121,14 +126,14 @@ for (const engine of [chromium, webkit]) {
         await page.locator('h1 [data-ui-label]').evaluate((node, style) => node.style.cssText = style, clipped);
         await assert.rejects(assertTopbar(page, { brand, folded }), /UI-25 page title is missing or clipped/);
         await page.locator('h1 [data-ui-label]').evaluate((node) => node.removeAttribute('style'));
-        await page.locator('header').evaluate((node, html) => {
+        await page.locator('[data-ui-topbar]').evaluate((node, html) => {
           node.querySelector('[aria-controls]').insertAdjacentHTML('beforebegin', html);
         }, `<div data-ui-topbar-slot="controls">
           <button data-ui-action="secondary"><span data-ui-label style="display:block;${clipped}">Quality picker</span></button>
         </div>`);
         await assert.rejects(assertTopbar(page, { brand, folded }), /UI-25 inline control label is missing or clipped/);
         await page.setContent(fixture('Settings', true));
-        await page.locator('header').evaluate((node) => node.append(document.querySelector('[data-ui-freshness]')));
+        await page.locator('[data-ui-topbar]').evaluate((node) => node.append(document.querySelector('[data-ui-freshness]')));
         await assert.rejects(assertTopbar(page, { brand, folded }), /UI-25 freshness belongs with page content/);
         await page.locator('main').evaluate((node) => node.append(document.querySelector('[data-ui-freshness]')));
         await page.locator('[data-ui-brand]').evaluate((node) => node.remove());
@@ -141,10 +146,10 @@ for (const engine of [chromium, webkit]) {
         await page.setContent(fixture('Analytics', true));
         const reference = await assertTopbar(page, { brand, folded });
         await page.setContent(fixture('Pending', true));
-        await page.locator('header').evaluate((node) => node.style.paddingInlineStart = '25px');
+        await page.locator('[data-ui-topbar]').evaluate((node) => node.style.paddingInlineStart = '25px');
         const shifted = await assertTopbar(page, { brand, folded });
         assert.throws(() => assertTopbarAlignment(reference, shifted), /UI-25 titleInset differs/);
-        await page.locator('header').evaluate((node) => node.removeAttribute('style'));
+        await page.locator('[data-ui-topbar]').evaluate((node) => node.removeAttribute('style'));
         await page.locator('[data-ui-topbar-slot="overflow"]').evaluate((node) => node.style.marginTop = '2px');
         const shiftedSlot = await assertTopbar(page, { brand, folded });
         assert.throws(() => assertTopbarAlignment(reference, shiftedSlot), /UI-25 overflow slot position differs/);
@@ -158,20 +163,37 @@ for (const engine of [chromium, webkit]) {
       });
     });
 
-    test('UI-25 rejects a duplicate route header and a missing shared shell', async () => {
+    test('UI-25 rejects route-owned app chrome and missing shared components', async () => {
       await onPage(browser, 390, 'light', async (page) => {
         await page.setContent(fixture('Analytics', true));
-        await page.locator('main').evaluate((node) => node.insertAdjacentHTML('afterbegin', '<header>Page toolbar</header>'));
-        await assert.rejects(assertSharedShell(page), /UI-25 route outlet contains its own header/);
+        const outlet = page.getByRole('main');
+        const options = { chromeSelectors: ['.sample-primary-nav'] };
+        await assertSharedShell(page, options);
+        for (const duplicate of [
+          '<header>Page toolbar</header>',
+          '<div data-ui-page-header>Route title</div>',
+          '<div data-ui-topbar>Route toolbar</div>',
+          '<nav data-ui-navigation>Route nav</nav>',
+          '<div><nav class="sample-primary-nav">Nested app nav</nav></div>',
+        ]) {
+          await outlet.evaluate((node, html) => node.insertAdjacentHTML('afterbegin', html), duplicate);
+          await assert.rejects(assertSharedShell(page, options), /UI-25 route outlet contains app chrome/);
+          await outlet.evaluate((node) => node.firstElementChild.remove());
+        }
+        await outlet.evaluate((node) => node.insertAdjacentHTML('afterbegin', '<div data-ui-shell></div>'));
+        await assert.rejects(assertSharedShell(page, options), /UI-25 expected one shared page shell/);
+        await outlet.evaluate((node) => node.firstElementChild.remove());
+        await page.locator('[data-ui-navigation]').evaluate((node) => node.removeAttribute('data-ui-navigation'));
+        await assert.rejects(assertSharedShell(page, options), /UI-25 expected one visible shared app navigation/);
         await page.locator('[data-ui-shell]').evaluate((node) => node.removeAttribute('data-ui-shell'));
-        await assert.rejects(assertSharedShell(page), /UI-25 expected one shared page shell/);
+        await assert.rejects(assertSharedShell(page, options), /UI-25 expected one shared page shell/);
       });
     });
 
     test('UI-26 rejects unlabeled tabs and missing, trailing, or accessible duplicate icons', async () => {
       await onPage(browser, 390, 'dark', async (page) => {
         await page.setContent(fixture('Analytics', true));
-        const tabs = page.getByRole('navigation').getByRole('link');
+        const tabs = page.getByRole('navigation', { name: 'Pages' }).getByRole('link');
         await tabs.first().locator('[data-ui-label]').evaluate((node) => node.style.display = 'none');
         await assert.rejects(assertIcons(tabs, { set, tabs: true }), /UI-26 expected a readable visible label/);
         const heading = page.getByRole('heading', { name: 'Analytics' });

@@ -54,19 +54,30 @@ async function styleOf(element, properties) {
   }, properties);
 }
 
-export async function assertSharedShell(page) {
+export async function assertSharedShell(page, { chromeSelectors = [] } = {}) {
   const rule = 'UI-25';
   const shell = page.locator('[data-ui-shell]');
   await visibleBox(shell, `${rule} expected one shared page shell`);
+  const outlet = shell.getByRole('main');
+  await visibleBox(outlet, `${rule} expected one visible route outlet in the shell`);
+  assert.equal(await page.getByRole('main').count(), 1, `${rule} expected one document main`);
+  const appChrome = [
+    '[data-ui-shell]', '[data-ui-topbar]', '[data-ui-page-header]', '[data-ui-navigation]',
+    '[role="banner"]', ':scope > header', ...chromeSelectors,
+  ].join(', ');
+  assert.equal(await outlet.locator(appChrome).count(), 0,
+    `${rule} route outlet contains app chrome`);
   const topbar = page.locator('[data-ui-topbar]');
   assert.equal(await topbar.count(), 1, `${rule} expected one document topbar`);
   assert.equal(await shell.locator('[data-ui-topbar]').count(), 1,
     `${rule} topbar is outside the shared shell`);
-  const outlet = shell.getByRole('main');
-  await visibleBox(outlet, `${rule} expected one visible route outlet in the shell`);
-  assert.equal(await page.getByRole('main').count(), 1, `${rule} expected one document main`);
-  assert.equal(await outlet.locator('header, [role="banner"], [data-ui-topbar]').count(), 0,
-    `${rule} route outlet contains its own header`);
+  for (const [selector, name] of [
+    ['[data-ui-page-header]:visible', 'page header'],
+    ['[data-ui-navigation]:visible', 'app navigation'],
+  ]) {
+    await visibleBox(page.locator(selector), `${rule} expected one visible shared ${name}`);
+    assert.equal(await shell.locator(selector).count(), 1, `${rule} ${name} is outside the shared shell`);
+  }
   const banner = page.getByRole('banner');
   await visibleBox(banner, `${rule} expected one document banner`);
   assert.equal(await shell.getByRole('banner').count(), 1, `${rule} banner is outside the shared shell`);
