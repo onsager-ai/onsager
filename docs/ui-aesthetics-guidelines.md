@@ -62,6 +62,16 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
   **Why** — Plain language keeps phone views easy to scan and act on.
 - **UI-20 — Target, comparison, due date, and freshness on every metric.** Pair every metric with its target or comparison baseline, its due date where applicable, and its freshness age. Show unscored metrics explicitly as “`not measured yet: <owner> measuring by <date>`”, and use color only for state against the target.\
   **Why** — People can judge a number's meaning and freshness quickly on a phone.
+- **UI-21 — Separate product pages from repository contributor docs.** Owner- and public-facing routes render dedicated product views, never raw repository `README.md`, pull-request instructions, or contributor file-path workflows such as `TEMPLATE.md` and repo-relative paths. Verify with an HTML/DOM gate that forbids contributor-workflow strings on rendered portal routes.\
+  **Why** — People can use a product page without being sent into repository work.
+- **UI-22 — Reflow wide tables on phones.** At `≤ 520 px`, tables with `≥ 3` columns on index and report pages reflow into stacked blocks or cards instead of trapping readers in cramped horizontal scroll boxes. A narrow opt-out is allowed only for explicit matrix or code tables. Verify at `360` and `390 px` with Playwright, asserting `.table-wrap` has `scrollWidth <= clientWidth`.\
+  **Why** — Readers can scan multi-column information on a phone without squeezing or sideways scrolling.
+- **UI-23 — Compute catalog counts.** Counts shown on index and library pages are computed at build or render time from the entries displayed, rather than maintained as prose totals. Verify with a build or CI assertion matching displayed counts against rendered entry counts.\
+  **Why** — Readers can trust that a catalog's stated size matches what they can browse.
+
+### Public Bilingual (`zh`) Pattern
+
+Use English as the default at `/...` with `<html lang="en-US">` and mirrored Chinese pages at `/zh/...` with `<html lang="zh-CN">`. Add bidirectional `hreflang="en"`, `hreflang="zh-Hans"`, and `hreflang="x-default"` links, and do not auto-redirect based on `Accept-Language`. Provide a native `English` / `中文` switch without flags: resolve the URL first, then use `localStorage` in `try/catch` as in UI-07. Keep the switch at the topbar right on desktop and fold it into the mobile overflow menu at `≤ 720 px` per UI-02. Mark unavailable translations with a quiet plain or outline `English only` / `仅英文` label, never a filled badge, and set fallback items to `lang="en"`. Chinese pages use the shared `--onsager-font-sans` CJK fallbacks and `:lang(zh)` prose styling with `line-height: 1.7` at 390 px.
 
 ### Finding → Rule process
 
