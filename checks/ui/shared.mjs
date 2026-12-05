@@ -225,6 +225,33 @@ export function assertTopbarAlignment(reference, current) {
   }
 }
 
+async function assertIcon(entry, { set, tabs, name, textBox }) {
+  const rule = 'UI-26';
+  const glyph = entry.locator(icon);
+  const omission = await entry.getAttribute('data-ui-icon-omit');
+  if (omission?.trim() && !tabs) {
+    assert.equal(await glyph.count(), 0, `${rule} ${name} has a redundant icon`);
+    return;
+  }
+
+  const glyphBox = await visibleBox(glyph, `${rule} ${name} needs one visible icon`);
+  assert.equal(await glyph.getAttribute('data-ui-icon'), set, `${rule} ${name} mixes icon sets`);
+  assert.equal(await glyph.getAttribute('aria-hidden'), 'true',
+    `${rule} ${name} icon must be decorative beside its label`);
+  assert(!await glyph.evaluate((node) =>
+    node.matches('[tabindex]:not([tabindex="-1"]), [focusable="true"], a[href], button') ||
+    node.querySelector('[tabindex]:not([tabindex="-1"]), [focusable="true"], a[href], button')),
+  `${rule} ${name} icon introduces a tab stop`);
+
+  if (textBox) {
+    const [direction] = await styleOf(entry, ['direction']);
+    const above = tabs && glyphBox.y + glyphBox.height <= textBox.y + tolerance &&
+      glyphBox.x < textBox.x + textBox.width && textBox.x < glyphBox.x + glyphBox.width;
+    assert(above || ordered(glyphBox, textBox, direction), `${rule} ${name} icon does not lead its label`);
+  }
+  return glyphBox;
+}
+
 export async function assertIcons(items, { set, tabs = false } = {}) {
   const rule = 'UI-26';
   assert(set, `${rule} choose one icon set for the product`);
@@ -234,25 +261,140 @@ export async function assertIcons(items, { set, tabs = false } = {}) {
     const text = entry.locator(label);
     const textBox = await readableLabel(text, `${rule} expected a readable visible label`);
     const name = (await text.textContent()).trim();
-    const glyph = entry.locator(icon);
-    const omission = await entry.getAttribute('data-ui-icon-omit');
-    if (omission?.trim() && !tabs) {
-      assert.equal(await glyph.count(), 0, `${rule} ${name} has a redundant icon`);
-      continue;
+    await assertIcon(entry, { set, tabs, name, textBox });
+  }
+}
+
+async function assertTabLabel(text, tab) {
+  await readableLabel(text, 'UI-26 expected a readable visible tab label');
+  const { x, y, width, height } = tab;
+  return text.evaluate((node, bounds) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const box = range.getBoundingClientRect();
+    const fragments = [...range.getClientRects()].filter((rect) => rect.width && rect.height);
+    return {
+      x: box.x, y: box.y, width: box.width, height: box.height,
+      fits: box.left >= bounds.x - 1 && box.right <= bounds.x + bounds.width + 1 &&
+        box.top >= bounds.y - 1 && box.bottom <= bounds.y + bounds.height + 1 &&
+        Math.max(...fragments.map((rect) => rect.top)) < Math.min(...fragments.map((rect) => rect.bottom)),
+    };
+  }, { x, y, width, height });
+}
+
+export async function assertMobileTabs(tabs, { set, overflow } = {}) {
+  const rule = 'UI-26';
+  assert(set, `${rule} choose one icon set for the product`);
+  const entries = await tabs.all();
+  assert(!overflow || overflow.name?.trim(), `${rule} More needs an accessible name`);
+  const primaryCount = entries.length - Number(Boolean(overflow));
+  assert(primaryCount >= (overflow ? 3 : 1) && primaryCount <= 4,
+    `${rule} expected up to four primary tabs, with More only after three or four primary tabs`);
+
+  const width = await tabs.first().evaluate(() => document.documentElement.clientWidth);
+  const [direction] = await styleOf(tabs.first(), ['direction']);
+  let previous;
+  for (const [index, entry] of entries.entries()) {
+    const box = await visibleBox(entry, `${rule} expected a visible mobile tab`);
+    assert(box.x >= -tolerance && box.x + box.width <= width + tolerance &&
+      (!previous || (ordered(previous, box, direction) &&
+        Math.abs(previous.y + previous.height / 2 - box.y - box.height / 2) <= tolerance)),
+    `${rule} mobile tabs leave the viewport, wrap, or overlap`);
+    previous = box;
+    const isOverflow = overflow && index === primaryCount;
+    if (isOverflow) {
+      assert.equal(await entry.and(overflow.trigger)
+        .and(entry.page().getByRole('button', { name: overflow.name, exact: true })).count(), 1,
+      `${rule} the last tab must be the named More button`);
     }
 
-    const glyphBox = await visibleBox(glyph, `${rule} ${name} needs one visible icon`);
-    assert.equal(await glyph.getAttribute('data-ui-icon'), set, `${rule} ${name} mixes icon sets`);
-    assert.equal(await glyph.getAttribute('aria-hidden'), 'true',
-      `${rule} ${name} icon must be decorative beside its label`);
-    assert(!await glyph.evaluate((node) =>
-      node.matches('[tabindex]:not([tabindex="-1"]), [focusable="true"], a[href], button') ||
-      node.querySelector('[tabindex]:not([tabindex="-1"]), [focusable="true"], a[href], button')),
-    `${rule} ${name} icon introduces a tab stop`);
-
-    const [direction] = await styleOf(entry, ['direction']);
-    const above = tabs && glyphBox.y + glyphBox.height <= textBox.y + tolerance &&
-      glyphBox.x < textBox.x + textBox.width && textBox.x < glyphBox.x + glyphBox.width;
-    assert(above || ordered(glyphBox, textBox, direction), `${rule} ${name} icon does not lead its label`);
+    const text = entry.locator(isOverflow ? `${label}:visible` : label);
+    const textBox = !isOverflow || await text.count() ? await assertTabLabel(text, box) : undefined;
+    const name = textBox ? (await text.textContent()).trim() : overflow.name;
+    assert(!textBox || textBox.fits, `${rule} ${name} label must fit its tab on one line`);
+    const glyph = await assertIcon(entry, { set, tabs: true, name, textBox });
+    assert(glyph.x >= box.x - tolerance && glyph.x + glyph.width <= box.x + box.width + tolerance &&
+      glyph.y >= box.y - tolerance && glyph.y + glyph.height <= box.y + box.height + tolerance,
+    `${rule} ${name} icon leaves its tab`);
   }
+
+  if (overflow) {
+    const { trigger, panel } = overflow;
+    const id = await panel.getAttribute('id');
+    assert(id && await trigger.getAttribute('aria-controls') === id,
+      `${rule} More must reference its overflow panel`);
+    assert.equal(await trigger.getAttribute('aria-expanded'), 'false', `${rule} More starts expanded`);
+    assert(!await panel.isVisible(), `${rule} More panel starts visible`);
+
+    const primaryLinks = await tabs.evaluateAll((nodes) =>
+      nodes.filter((node) => node.matches('a[href]')).map((node) => node.href));
+    await trigger.click({ timeout: 2000 });
+    await panel.waitFor({ state: 'visible', timeout: 2000 });
+    const secondaryLinks = panel.locator('a[href]:visible')
+      .and(panel.getByRole('link', { name: /\S/ }).or(panel.getByRole('menuitem', { name: /\S/ })));
+    assert(await secondaryLinks.evaluateAll((links, primary) =>
+      links.some((link) => link.getAttribute('href').trim() && !primary.includes(link.href)), primaryLinks),
+    `${rule} More must reveal a secondary destination`);
+    assert.equal(await trigger.getAttribute('aria-expanded'), 'true', `${rule} More did not expand`);
+    await trigger.page().keyboard.press('Escape');
+    await panel.waitFor({ state: 'hidden', timeout: 2000 });
+    assert.equal(await trigger.getAttribute('aria-expanded'), 'false', `${rule} More did not close`);
+  }
+}
+
+// Runs in the page and can also be called from Safari Web Inspector.
+export function measureBottomBar(bar, controlSelector) {
+  const visible = (node) => node.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+    node.getClientRects().length > 0;
+  const controls = [...bar.querySelectorAll(controlSelector)].filter(visible);
+  const content = controls.flatMap((control) =>
+    [...control.querySelectorAll('[data-ui-icon], [data-ui-label]')].filter(visible).map((node) => {
+      if (!node.matches('[data-ui-label]')) return node.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range.getBoundingClientRect();
+    })).filter((rect) => rect.width > 0 && rect.height > 0);
+
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;visibility:hidden;padding-bottom:env(safe-area-inset-bottom, 0px)';
+  document.body.append(probe);
+  const browserInset = parseFloat(getComputedStyle(probe).paddingBottom);
+  probe.remove();
+
+  const barBottom = bar.getBoundingClientRect().bottom;
+  return {
+    browserInset,
+    padding: parseFloat(getComputedStyle(bar).paddingBottom),
+    viewportGap: document.documentElement.clientHeight - barBottom,
+    controlGap: controls.length
+      ? barBottom - Math.max(...controls.map((node) => node.getBoundingClientRect().bottom)) : null,
+    contentGap: content.length ? barBottom - Math.max(...content.map((rect) => rect.bottom)) : null,
+  };
+}
+
+export async function assertBottomBarClearance(bar, {
+  controlSelector, normalPadding, controlPadding, simulatedInset,
+}) {
+  const rule = 'UI-12';
+  const gapTolerance = 2; // Layout positions and text ranges can round differently across engines.
+  for (const [name, value] of Object.entries({ normalPadding, controlPadding, simulatedInset: simulatedInset === undefined ? 0 : simulatedInset })) {
+    assert(Number.isFinite(value) && value >= 0, `${rule} ${name} needs a nonnegative CSS px value`);
+  }
+  assert(controlSelector, `${rule} expected a selector for the bar's controls`);
+  await visibleBox(bar, `${rule} expected one visible bottom bar`);
+  const metrics = await bar.evaluate(measureBottomBar, controlSelector);
+  const inset = simulatedInset ?? metrics.browserInset;
+  const source = simulatedInset === undefined ? 'browser-env' : 'simulated';
+  const expected = {
+    viewportGap: 0,
+    padding: inset + normalPadding,
+    controlGap: inset + normalPadding,
+    contentGap: inset + normalPadding + controlPadding,
+  };
+  const failures = Object.entries(expected).filter(([key, target]) =>
+    !Number.isFinite(metrics[key]) || Math.abs(metrics[key] - target) > gapTolerance);
+  assert.equal(failures.length, 0, `${rule} ${source} inset ${inset} CSS px. ` +
+    failures.map(([key, target]) =>
+      `${key} measured ${metrics[key] ?? 'missing'}, expected ${target} ± ${gapTolerance} CSS px`).join('; '));
+  return { ...metrics, source, inset, expected };
 }

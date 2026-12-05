@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, test, before, after } from 'node:test';
 import { chromium, webkit } from 'playwright';
-import { assertIcons, assertRouteCoverage, assertSharedShell, assertTopbar, assertTopbarAlignment } from './shared.mjs';
+import {
+  assertBottomBarClearance, assertIcons, assertMobileTabs, assertRouteCoverage,
+  assertSharedShell, assertTopbar, assertTopbarAlignment,
+} from './shared.mjs';
 
 const brand = 'sample';
 const set = 'sample-outline';
@@ -76,6 +79,54 @@ function fixture(title, phone) {
   </script></html>`;
 }
 
+const bottomOptions = { controlSelector: '.tab', normalPadding: 4, controlPadding: 4 };
+
+function bottomBar(primaryCount = 3, more = true) {
+  const destinations = ['Home', 'Inbox', 'Analytics', 'Lanes'];
+  return `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <style>
+    html { color-scheme: light dark; --bottom-inset: env(safe-area-inset-bottom, 0px); }
+    body { margin: 0; font: 15px/18px system-ui; }
+    nav { position: fixed; inset: auto 0 0; padding: 4px 8px calc(4px + var(--bottom-inset)); background: Canvas; }
+    .tabs { display: flex; gap: 4px; }
+    .tab {
+      display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 2px;
+      box-sizing: border-box; flex: 1; min-width: 0; height: 48px; padding: 0 0 4px;
+      border: 0; background: Canvas; color: CanvasText; font: inherit; text-decoration: none;
+    }
+    .tab svg { flex: none; }
+    #extra { position: fixed; right: 8px; bottom: calc(65px + var(--bottom-inset)); background: Canvas; }
+  </style>
+  <nav aria-label="Pages">
+    <div class="tabs">
+      ${destinations.slice(0, primaryCount).map((name) =>
+        `<a class="tab" href="#${name.toLowerCase()}" aria-label="${name}">${glyph}${label(name)}</a>`).join('')}
+      ${more ? `<button class="tab" aria-label="More" aria-controls="extra" aria-expanded="false">${glyph}</button>` : ''}
+    </div>
+  </nav>
+  <div id="extra" role="menu" hidden><a href="#settings" role="menuitem">Settings</a></div>
+  <script>
+    (() => {
+      const trigger = document.querySelector('button');
+      const panel = document.querySelector('#extra');
+      trigger?.addEventListener('click', () => {
+        panel.hidden = !panel.hidden;
+        trigger.setAttribute('aria-expanded', String(!panel.hidden));
+      });
+      document.addEventListener('keydown', ({ key }) => {
+        if (key === 'Escape' && !panel.hidden) trigger.click();
+      });
+    })();
+  </script></html>`;
+}
+
+function tabOptions(page) {
+  return {
+    set,
+    overflow: { trigger: page.locator('nav button'), panel: page.getByRole('menu', { includeHidden: true }), name: 'More' },
+  };
+}
+
 async function onPage(browser, width, colorScheme, run) {
   const page = await browser.newPage({ viewport: { width, height: 800 }, colorScheme });
   try {
@@ -117,6 +168,83 @@ for (const engine of [chromium, webkit]) {
           });
         });
       }
+    }
+
+    for (const theme of ['light', 'dark']) {
+      test(`UI-12 accepts native zero and rejects wrong clearance with simulated insets in ${theme}`, async () => {
+        await onPage(browser, 390, theme, async (page) => {
+          await page.setContent(bottomBar());
+          const bar = page.getByRole('navigation');
+          const native = await assertBottomBarClearance(bar, bottomOptions);
+          assert.equal(native.source, 'browser-env');
+          assert.equal(native.inset, 0);
+
+          for (const simulatedInset of [0, 34]) {
+            const injection = await page.addStyleTag({ content: `:root { --bottom-inset: ${simulatedInset}px }` });
+            const options = { ...bottomOptions, simulatedInset };
+            const metrics = await assertBottomBarClearance(bar, options);
+            assert.equal(metrics.source, 'simulated');
+            assert.equal(metrics.inset, simulatedInset);
+            assert.equal(metrics.browserInset, 0);
+            assert.equal(metrics.padding, 4 + simulatedInset);
+            assert.equal(metrics.controlGap, metrics.padding);
+
+            for (const [style, failure] of [
+              ['nav { padding-bottom: calc(12px + var(--bottom-inset)) }', /padding measured/],
+              ['nav { padding-bottom: calc(var(--bottom-inset) - 4px) }', /padding measured/],
+              ['.tabs { margin-bottom: 9px }', /controlGap measured/],
+              ['.tab { padding-bottom: 12px }', /contentGap measured/],
+              ['.tab { position: relative; top: 8px }', /controlGap measured/],
+              ['.tab { padding-bottom: 0 }', /contentGap measured/],
+              ['nav { bottom: 9px }', /viewportGap measured/],
+            ]) {
+              const defect = await page.addStyleTag({ content: style });
+              await assert.rejects(assertBottomBarClearance(bar, options), failure);
+              await defect.evaluate((node) => node.remove());
+            }
+            if (simulatedInset) {
+              for (const style of [
+                'nav { padding-bottom: calc(4px + 2 * var(--bottom-inset)) }',
+                'nav { padding-bottom: 4px }',
+                'nav { padding-bottom: calc(4px + min(14px, var(--bottom-inset))) }',
+              ]) {
+                const defect = await page.addStyleTag({ content: style });
+                await assert.rejects(assertBottomBarClearance(bar, options), /padding measured/);
+                await defect.evaluate((node) => node.remove());
+              }
+            }
+            await injection.evaluate((node) => node.remove());
+          }
+        });
+      });
+
+      test(`UI-26 requires a fitting label on each primary tab and verifies More in ${theme}`, async () => {
+        await onPage(browser, 390, theme, async (page) => {
+          const tabs = page.locator('.tab');
+          for (const primaryCount of [3, 4]) {
+            await page.setContent(bottomBar(primaryCount));
+            await assertMobileTabs(tabs, tabOptions(page));
+
+            for (let i = 0; i < primaryCount; i++) {
+              const text = tabs.nth(i).locator('[data-ui-label]');
+              await text.evaluate((node) => node.style.display = 'none');
+              await assert.rejects(assertMobileTabs(tabs, tabOptions(page)), /readable visible tab label/);
+              await text.evaluate((node) => node.removeAttribute('style'));
+            }
+          }
+
+          await page.setContent(bottomBar(4, false));
+          await assertMobileTabs(tabs, { set });
+          await tabs.last().locator('[data-ui-label]').evaluate((node) => node.textContent = 'A label much too long');
+          await assert.rejects(assertMobileTabs(tabs, { set }), /label must fit its tab on one line/);
+          await page.setContent(bottomBar());
+          await tabs.last().evaluate((node) => node.removeAttribute('aria-label'));
+          await assert.rejects(assertMobileTabs(tabs, tabOptions(page)), /last tab must be the named More button/);
+          await page.setContent(bottomBar());
+          await page.locator('#extra a').evaluate((node) => node.setAttribute('href', '#home'));
+          await assert.rejects(assertMobileTabs(tabs, tabOptions(page)), /More must reveal a secondary destination/);
+        });
+      });
     }
 
     test('UI-25 rejects crowded titles and filters, missing brand, and misplaced freshness', async () => {

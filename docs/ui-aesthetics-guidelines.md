@@ -44,7 +44,7 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
   **Why** — A moving layout can make people lose their place or tap the wrong control.
 - **UI-11 — Readable primary text and titles.** At `360–390 px`, wrap titles and key figures or make them expandable, and keep short counts such as `+5` intact. Check for zero silent clipping and sideways overflow.\
   **Why** — People can read key information on a phone without sideways scrolling.
-- **UI-12 — Safe-area insets.** Apply the relevant `env(safe-area-inset-*)` values to sticky headers, bottom tab bars, and sheets on phones with notches or home indicators.\
+- **UI-12 — Safe-area insets.** Apply the relevant `env(safe-area-inset-*)` values to sticky headers, bottom tab bars, and sheets on phones with notches or home indicators. A bottom bar uses the full bottom inset once, plus its defined normal padding. Check both insufficient and excess clearance on the rendered bar. Follow the [release check](../checks/ui/README.md#bottom-bar-release-check).\
   **Why** — Phone hardware and system gestures leave controls visible and reachable.
 - **UI-13 — Light and dark mode parity.** In both themes, verify every surface, border, badge, chart, and focus ring against the applicable contrast targets and check for unstyled or invisible states.\
   **Why** — Content and controls stay legible when people change their phone's appearance.
@@ -73,7 +73,7 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
 
 - **UI-25 — Use one shared page shell and global topbar per product.** Every application route renders the shared shell and its topbar. Keep the product mark, title typography, and corresponding slot positions aligned across routes. Use the same action components and variants throughout. Verify both UI-25 and UI-26 on every pull request against the canonical router inventory. See [Global topbar](#global-topbar).\
   **Why** — People can tell which page they are on and reach its controls even on a narrow phone.
-- **UI-26 — Use meaningful icons and visible tab labels.** Choose one icon set per product. Lead page titles, section headings, navigation destinations, and menu items with a meaningful icon. Keep mobile tab labels visible beside or below their icons. See [Icons and labels](#icons-and-labels).\
+- **UI-26 — Use meaningful icons and visible tab labels.** Choose one icon set per product. Lead page titles, section headings, navigation destinations, and menu items with a meaningful icon. Give each primary mobile tab a short visible label beside or below its icon that fits on one line at 390 CSS px. Only the named More button for actual overflow may use an icon alone. See [Icons and labels](#icons-and-labels).\
   **Why** — Familiar shapes help people scan, and visible words make each destination clear.
 
 ### Global topbar
@@ -87,7 +87,7 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
 ### Icons and labels
 
 - Use the same icon family, stroke or fill treatment, optical size, and gap for comparable items. Place an icon at the reading-order start of the label, or above a visible label in stacked tabs. Give each destination a clear symbol and name, including abbreviated destinations such as More.
-- Use an icon when it identifies a destination, action, or section at a glance. Omit it for ordinary form labels, text already clear from its immediate context, or when it would repeat an adjacent mark or add decoration alone. Mobile tabs keep both their symbol and visible text.
+- Use an icon when it identifies a destination, action, or section at a glance. Omit it for ordinary form labels, text already clear from its immediate context, or when it would repeat an adjacent mark or add decoration alone. Keep the three or four main destinations in the bar labeled when using overflow. Place secondary destinations behind a final More button with an accessible name in the current language. More can omit its visible label.
 - Hide a decorative glyph beside a label from assistive technology and keep it out of the tab order. Give standalone icon buttons an accessible name that describes the action. Use text or an accessible name anywhere a glyph conveys state or meaning on its own.
 
 The [shared browser checks](../checks/ui/README.md) exercise both rules. Run them in product pull requests against every application route at the required viewport and theme combinations. Derive the expected routes from the router inventory independently of the browser cases so a new, unchecked route fails the gate.
@@ -148,7 +148,7 @@ For every UX defect found by the owner, QA, a reviewer, or any lane, ship all th
 
 Apply these six checks at `360–390 px`, using the values in [`brand/tokens.css`](../brand/tokens.css) and [`brand/tokens.json`](../brand/tokens.json):
 
-1. **Thumb reach:** primary navigation and frequent controls sit within comfortable one-handed reach. Bottom tabs respect safe-area insets, and their targets meet `--onsager-size-target: 44px`.
+1. **Thumb reach:** primary navigation and frequent controls sit within comfortable one-handed reach. Bottom tabs meet UI-12 and UI-26, and their targets meet `--onsager-size-target: 44px`.
 2. **Touch targets:** every interactive control meets `--onsager-size-target: 44px`, with enough hit separation that adjacent controls do not steal taps.
 3. **Phone type roles:** body text uses `--onsager-font-size-body: 1rem` (16 px); interactive controls use at least `--onsager-font-size-control: 0.9375rem` (15 px). Form inputs use at least 16 px to prevent iOS focus zoom. Keep a clear heading hierarchy without silent clipping or broken short counts such as `+5`.
 4. **Zero sideways scrolling:** use a fluid single column at 360–390 px with no horizontal document or control overflow.
