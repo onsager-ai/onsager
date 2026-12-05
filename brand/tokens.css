@@ -1,7 +1,7 @@
 /* Onsager UI roles. The default theme follows the system unless the root explicitly names a theme. */
 :root {
   color-scheme: light;
-  --onsager-font-sans: system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", "Segoe UI", sans-serif;
+  --onsager-font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
   --onsager-font-size-body: 1rem;
   --onsager-font-size-control: 0.9375rem;
   --onsager-line-height-body: 1.5;
@@ -58,13 +58,6 @@
   --onsager-chart-2: #24663f;
   --onsager-chart-3: #904a17;
   --onsager-chart-4: #773f94;
-}
-
-/* Chinese prose: apply within translated prose containers, not globally. */
-:lang(zh) {
-  line-height: var(--onsager-line-height-body-zh);
-  overflow-wrap: anywhere;
-  word-break: normal;
 }
 
 @media (prefers-color-scheme: dark) {

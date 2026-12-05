@@ -10,7 +10,7 @@ The [UI aesthetics guidelines](../docs/ui-aesthetics-guidelines.md#2-answer) ope
 
 ### Simplified Chinese prose
 
-`--onsager-font-sans` uses system font fallbacks for Simplified Chinese and adds no webfont payload. For Chinese prose, apply `:lang(zh)` with `line-height: var(--onsager-line-height-body-zh); overflow-wrap: anywhere; word-break: normal;`. The `1.7` line-height is intended for 16 px body text, including 390 px phone layouts.
+`--onsager-font-sans` uses system font fallbacks for Simplified Chinese and adds no webfont payload. For Chinese prose, apply the token within prose containers: `:where(.prose, article):lang(zh) p, :where(.prose, article):lang(zh) li { line-height: var(--onsager-line-height-body-zh); overflow-wrap: anywhere; word-break: normal; }`. The `1.7` line-height is intended for 16 px body text, including 390 px phone layouts.
 
 Use the [Shared UX Rules](../docs/ui-aesthetics-guidelines.md#shared-ux-rules) and the [interface parity rules](../docs/interface-parity.md) when applying these tokens in a product.
 
