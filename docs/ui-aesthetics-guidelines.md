@@ -8,9 +8,12 @@ How can Onsager UIs feel polished while preserving styles people like?
 
 ## 2. Answer
 
+> The general guidelines should be to let users feel comfortable when using mobile apps.
+
 **Apply shared tokens and a 12-item checklist while preserving existing styles. Direction work starts with an interactive mockup. Polish skips mockups and ships in small PRs after CI, independent review, screenshots, and recorded rollback; the owner reviews on-device after shipping. Ostrom's #882 live style is owner-accepted and needs no blanket radius rework.**
 
 - **Principles:** hierarchy, restraint, consistency, and optical balance; preserve house style.
+- **Mobile comfort:** keep frequent actions within thumb reach, give content space, and make each tap respond visibly.
 - **Tokens:** 4 px grid, size-scaled radii, 15 px minimum text, quiet neutrals, selective fills.
 - **Gate:** 12 yes/no checks and matched phone/desktop, light/dark screenshots for internal review and rollback.
 - **Practice:** direction work (new screen, redesign, or unclear direction) gets an interactive mockup; polish gets no mockup and ships under the process below.
@@ -19,6 +22,7 @@ How can Onsager UIs feel polished while preserving styles people like?
 
 ### 3.1 Principles and references (short)
 
+- **Mobile comfort:** at `≤ 720px`, keep filters and secondary actions inline in the title/header row or fold them behind a filter chip, overflow menu, or sheet; never add a standalone control bar line. Top-level roots have no back button, while drilled-down pages always show a deterministic parent-back button, including on direct URL entry. At `> 720px`, use clickable root-to-current breadcrumbs and no back buttons. These rules keep the phone screen comfortable to navigate and leave room for content.
 - **Visual hierarchy:** distinguish primary, secondary, and metadata levels with size, muted tone, and selective `400`/`500`/`600` weight—not uniform bold. ([Refactoring UI](https://refactoringui.com/); [Apple HIG Typography](https://developer.apple.com/design/human-interface-guidelines/typography); [Material 3 Typography](https://m3.material.io/styles/typography/overview))
 - **Restraint / color:** neutral surfaces and hairline borders carry structure; reserve semantic color for genuine alerts or the single primary action, and keep appearance parity across themes. ([Vercel Geist](https://vercel.com/geist/introduction); [Linear UI redesign](https://linear.app/now/how-we-redesigned-the-linear-ui); [Stripe accessible color systems](https://stripe.com/blog/accessible-color-systems); [Apple HIG Color](https://developer.apple.com/design/human-interface-guidelines/color))
 - **Consistency:** use one shape family per row/group, equal padding for equal controls, and a shared spacing scale across Ostrom, Semon, Kirzner, AWB, and artifacts. ([Apple HIG Layout](https://developer.apple.com/design/human-interface-guidelines/layout); [Material 3 Shape](https://m3.material.io/styles/shape/corner-radius-scale))
@@ -55,7 +59,18 @@ How can Onsager UIs feel polished while preserving styles people like?
 | 11 | In both light and dark themes, verify WCAG 2.1 AA contrast: `≥ 4.5:1` normal text, `≥ 3:1` large text, and `≥ 3:1` UI controls/states against adjacent colors ([SC 1.4.3 Contrast (Minimum)](https://www.w3.org/WAI/WCAG21/Understanding/contrast-minimum); [SC 1.4.11 Non-text Contrast](https://www.w3.org/WAI/WCAG21/Understanding/non-text-contrast)). | Either theme misses any threshold or was not checked. |
 | 12 | At `390 px` there is zero horizontal overflow; at `728 px`+ alignment is clean at 1–2 columns; matched before/after screenshots are attached for internal review and rollback. | Overflow, broken alignment, or missing matched evidence remains. |
 
-### 3.4 Review and shipping process
+### 3.4 Mobile comfort checks
+
+Apply these six checks at `360–390 px`, using the values in [`brand/tokens.css`](../brand/tokens.css) and [`brand/tokens.json`](../brand/tokens.json):
+
+1. **Thumb reach:** primary navigation and frequent controls sit within comfortable one-handed reach. Bottom tabs respect safe-area insets, and their targets meet `--onsager-size-target: 44px`.
+2. **Touch targets:** every interactive control meets `--onsager-size-target: 44px`, with enough hit separation that adjacent controls do not steal taps.
+3. **Phone type roles:** body text uses `--onsager-font-size-body: 1rem` (16 px); interactive controls use at least `--onsager-font-size-control: 0.9375rem` (15 px). Form inputs use at least 16 px to prevent iOS focus zoom. Keep a clear heading hierarchy without silent clipping or broken short counts such as `+5`.
+4. **Zero sideways scrolling:** use a fluid single column at 360–390 px with no horizontal document or control overflow.
+5. **Space for content:** use a compact single-row mobile topbar, fold filters and secondary actions, and keep vertical chrome small enough that real content leads above the fold.
+6. **Fast visible response:** show immediate visual feedback on tap, open, and submit; keep loading or status visible during waits. Layer navigation and topbar pickers above open panels and bottom tabs so nothing blocks them.
+
+### 3.5 Review and shipping process
 
 1. **Choose the path:** direction work (new screen, redesign, or unclear direction) starts with an interactive mockup; get owner agreement on direction before implementation. Polish within a settled direction gets no mockup.
 2. **Review polish internally:** capture matched before/after phone/desktop and light/dark screenshots; pass all 12 checks and independent review, with CI green and a recorded rollback step before shipping.
