@@ -58,9 +58,9 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
   **Why** — People can understand what needs attention at a glance on a phone without interpreting background activity.
 - **UI-18 — Never truncate key owner text.** Let primary goals, titles, and action summaries wrap cleanly instead of cutting them off with ellipses (wrapping to two lines at most in compact lists).\
   **Why** — People can read the full purpose of an item on a phone without opening it or guessing.
-- **UI-19 — No internal IDs or jargon in owner text.** Keep commit hashes, hostnames, internal run or worker jargon, and raw schema tags out of owner-facing text.\
+- **UI-19 — No internal IDs or jargon in owner text.** Keep internal IDs, commit hashes, hostnames, agent or worker jargon, and raw schema tags out of owner-facing text.\
   **Why** — Plain language keeps phone views easy to scan and act on.
-- **UI-20 — Target, comparison, due date, and freshness on every metric.** Pair every metric with its target or comparison baseline, its due date where applicable, and its freshness age. Show unscored metrics explicitly as “not measured yet: <owner> measuring by <date>”, and use color only for state against the target.\
+- **UI-20 — Target, comparison, due date, and freshness on every metric.** Pair every metric with its target or comparison baseline, its due date where applicable, and its freshness age. Show unscored metrics explicitly as “`not measured yet: <owner> measuring by <date>`”, and use color only for state against the target.\
   **Why** — People can judge a number's meaning and freshness quickly on a phone.
 
 ### Finding → Rule process
