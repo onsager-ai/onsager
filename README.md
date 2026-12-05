@@ -29,6 +29,7 @@ Small, composable open-source tools for AI-assisted engineering.
 ## Guidelines
 
 - [UI Aesthetics Guidelines](docs/ui-aesthetics-guidelines.md)
+- [Operating model](docs/operating-model.md)
 
 ## How we build
 
