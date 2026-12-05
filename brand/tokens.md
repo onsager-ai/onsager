@@ -6,6 +6,8 @@ The monochrome mark uses an integer 32 × 32 grid with a 10 × 10 central square
 
 [CSS custom properties](tokens.css) and [JSON role values](tokens.json) carry the same values. In JSON, combine `shared` with `light` or `dark` and prefix each role with `--onsager-` when writing CSS. These are proposed shared defaults. Adopt them by role when updating an individual product.
 
+The [UI aesthetics guidelines](../docs/ui-aesthetics-guidelines.md#2-answer) open with the owner's mobile comfort principle: “The general guidelines should be to let users feel comfortable when using mobile apps.”
+
 Use the system color preference by default. Set `data-theme="light"` or `data-theme="dark"` on `<html>` to override it. Remove the attribute to restore the system preference.
 
 Copy `brand/tokens.css` into the consumer at the path shown and pin the copy to an Onsager commit.
@@ -23,13 +25,35 @@ For example, set the page background to `var(--onsager-canvas)` and card backgro
 - **Links and focus.** Underline inline links. Use the focus color, width and offset with `:focus-visible` and keep the outline visible beyond the control.
 - **Charts.** Use the chart series colors in order, plus distinct shapes, dashes or direct text labels. Check a minimum 3:1 contrast for meaningful marks against the actual plot surface after applying any opacity. Use a text alternative or readout for the data.
 - **Status badges.** Show a visible label for every variant. Use good for a positive result, watch for something that needs attention, bad for a negative result, and not measured when evidence is absent. Use the corresponding ink and fill together. Keep unknown states distinct from zero and from failure.
-- **Pills and filters.** Compact labels and interactive filters share pill geometry. Keep the filter target large enough for touch, wrap controls on narrow screens and expose selected state programmatically.
+- **Pills and filters.** Compact labels and interactive filters share pill geometry. Keep filter targets large enough for touch and expose selected state programmatically. At `≤ 720px`, keep filters and secondary actions inline in the title/header row or fold them behind a filter chip, overflow menu, or sheet, rather than wrapping them onto standalone control lines.
 - **Bottom tabs.** For stable top-level destinations, give each tab a visible label, expose the current page, respect the safe area and leave enough content clearance. Use a compact bar for primary destinations.
 - **Cards and empty states.** Start with a flat surface and a decorative hairline. Explain why a section is empty and provide a way forward when one exists.
 - **Loading and progress.** Keep a visible status for the entire wait. Preserve the layout with a placeholder on first load or keep the last result visible during refresh. Label progress and show a count or percentage only when the total is known. Respect reduced-motion preferences.
 - **Phone type.** Apply the body and control size roles when reviewing screens with a 14 px base. Keep labels legible and preserve the touch-target role when type wraps.
 
 The [UI aesthetics guidelines](../docs/ui-aesthetics-guidelines.md) cover hierarchy, density and layout.
+
+## Mobile patterns
+
+These examples show how the [mobile comfort checks](../docs/ui-aesthetics-guidelines.md#34-mobile-comfort-checks) work in Ostrom. The images are sanitized 390 px light-theme fixture captures from [`onsager-ai/ostrom` `2ec29970`](https://github.com/onsager-ai/ostrom/tree/2ec29970) (CI run `47512939093`, artifact `15930232278`).
+
+### Compact mobile header
+
+At `≤ 720px`, keep the topbar to one row and place the title and frequent controls together. Let content begin immediately below it.
+
+![Ostrom compact mobile header at 390 px](patterns/ostrom-compact-header-390.png)
+
+### Folded filter sheet or panel
+
+At `≤ 720px`, keep filters and secondary actions in the title/header row or fold them behind a filter chip, overflow menu, or sheet. A separate control bar takes space from the content.
+
+![Ostrom folded filter control at 390 px](patterns/ostrom-folded-filter-390.png)
+
+### Navigation: parent-back on phone, breadcrumbs on desktop
+
+At `≤ 720px`, top-level roots have no back button. A drilled-down page shows a deterministic link to its parent, even when opened by URL. At `> 720px`, show clickable root-to-current breadcrumbs and no back buttons.
+
+![Ostrom lane detail with parent-back navigation at 390 px](patterns/ostrom-navigation-rule-390.png)
 
 ## Preview and contrast
 
