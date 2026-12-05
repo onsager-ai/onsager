@@ -10,21 +10,63 @@ How can Onsager UIs feel polished while preserving styles people like?
 
 > The general guidelines should be to let users feel comfortable when using mobile apps.
 
-**Apply shared tokens and a 12-item checklist while preserving existing styles. Direction work starts with an interactive mockup. Polish skips mockups and ships in small PRs after CI, independent review, screenshots, and recorded rollback; the owner reviews on-device after shipping. Ostrom's #882 live style is owner-accepted and needs no blanket radius rework.**
+**Apply the shared UX rules, tokens, and 12-item checklist while preserving existing styles. Direction work starts with an interactive mockup. Polish ships in small PRs after CI, independent review, screenshots, and a recorded rollback step. The owner reviews polish on-device after shipping.**
 
 - **Principles:** hierarchy, restraint, consistency, and optical balance; preserve house style.
 - **Mobile comfort:** keep frequent actions within thumb reach, give content space, and make each tap respond visibly.
-- **Persistent selections:** Every filter, chip, tab, and segmented control on every surface keeps its value across refresh and when navigating away and returning, including for top-level tab-bar and navigation returns. Store selections in the URL hash or query so refreshes and shared links restore them, and remember the last choice per surface in `localStorage` (inside `try/catch`) for top-level navigation returns. URL values always take precedence. Show **Reset** only when a selection differs from its default; Reset restores defaults and clears that surface's URL parameters and stored entry. Product repositories implementing this rule verify refresh and navigate-away/return persistence with automated browser journeys at 390 px in Chromium and WebKit. This applies to product repositories, not `onsager-ai/onsager`, which hosts the guidelines.
-- **Drill-ins land on their target (filter + scroll + highlight):** Every tappable metric tile, summary block, alert row, or status/freshness chip on a summary page (such as Home) carries an explicit destination target—either a filter or a specific item—in its link URL. On arrival, apply any filter via the URL so it persists and can be shared, scroll the target into view cleanly below the sticky header and above the bottom tab bar, and highlight it briefly (~1.5 s) without a focus outline. If the target item no longer exists (for example, an alert or goal was resolved before navigation), show a concise one-line “This item was resolved” notice instead of a silent generic page. The Back button on the drilled page returns to the summary page at the same scroll position. Product repositories implementing this rule verify each tappable tile/block type with automated browser journeys at 390 px in Chromium and WebKit.
 - **Tokens:** 4 px grid, size-scaled radii, 15 px minimum text, quiet neutrals, selective fills.
 - **Gate:** 12 yes/no checks and matched phone/desktop, light/dark screenshots for internal review and rollback.
 - **Practice:** direction work (new screen, redesign, or unclear direction) gets an interactive mockup; polish gets no mockup and ships under the process below.
+
+### Shared UX Rules
+
+See the [interface parity rules](interface-parity.md) for capabilities shared across product interfaces.
+
+- **UI-01 — Deterministic Back and desktop breadcrumbs.** At `≤ 720 px`, omit Back on top-level roots and link drilled pages to their parent even on direct URL entry. At `> 720 px`, show clickable root-to-current breadcrumbs and omit Back.\
+  **Why** — A predictable way back helps people explore on a phone without losing their bearings.
+- **UI-02 — Inline or folded mobile controls.** At `≤ 720 px`, keep filters and secondary actions inline in the title/header row or fold them behind a chip, menu, or sheet. Prevent them from wrapping onto standalone control lines.\
+  **Why** — A compact header leaves more of the phone screen for content.
+- **UI-03 — Keep internal state off public pages.** Omit internal lane names, decision and triage tags, private hostnames, and operator jargon from public-facing views.\
+  **Why** — Familiar language makes public pages easier to scan on a phone.
+- **UI-04 — Owner actions on Summary Home.** Show only items awaiting owner action on Home and in its inbox. Route team and lane alerts to lane views with at most one quiet summary link on Home.\
+  **Why** — The owner can see what needs a response at a glance on a phone.
+- **UI-05 — Consistent status and explained staleness.** Show “all clear” only in the absence of red or yellow alerts, set freshness thresholds to each source's actual cadence, treat normal in-flight backlog within that threshold as fresh, and give every stale or error state a plain-language cause or a named investigator.\
+  **Why** — People can trust the status at a glance and see why something needs attention.
+- **UI-06 — Keyboard-only focus rings.** Use `:focus-visible` or keyboard modality to keep visible keyboard focus on buttons, chips, links, tabs, and dialog close buttons. Clear focus outlines after touch or pointer taps on each.\
+  **Why** — Touch users see a clean tap response and keyboard users can always tell where focus is.
+- **UI-07 — Persistent selections.** Preserve every filter, chip, tab, and segmented control across refresh and navigation, including top-level returns, using the URL hash or query and per-surface `localStorage` inside `try/catch`. Give the URL precedence, show **Reset** only for non-default selections, and have Reset restore defaults and clear the surface's URL parameters and stored entry. Verify refresh and navigation returns with automated browser journeys at `390 px` in Chromium and WebKit in product repositories.\
+  **Why** — People can return to the same view on their phone without rebuilding their selections.
+- **UI-08 — Drill-ins land on their target.** Give every tappable summary tile, block, alert, and chip a URL filter or item target. Apply URL filters, scroll the target below the sticky header and above the tab bar, and highlight it for about 1.5 seconds without a focus outline. Show the one-line notice “This item was resolved” if it is missing, and restore the summary's scroll on Back. Verify each tappable summary type with automated browser journeys at `390 px` in Chromium and WebKit in product repositories.\
+  **Why** — People can find the detail they tapped and pick up where they left off on the summary.
+- **UI-09 — Explicit loading, empty, and error states.** Preserve the layout during loading, explain empty states with a next step or show “Not connected” for opt-in integrations, and tell people what they can do when an error occurs.\
+  **Why** — People can tell whether to wait or act when a phone view has no result.
+- **UI-10 — Zero layout shift.** Reserve space for images, charts, and banners so content stays in place during loading and interaction.\
+  **Why** — A moving layout can make people lose their place or tap the wrong control.
+- **UI-11 — Readable primary text and titles.** At `360–390 px`, wrap titles and key figures or make them expandable, and keep short counts such as `+5` intact. Check for zero silent clipping and sideways overflow.\
+  **Why** — People can read key information on a phone without sideways scrolling.
+- **UI-12 — Safe-area insets.** Apply the relevant `env(safe-area-inset-*)` values to sticky headers, bottom tab bars, and sheets on phones with notches or home indicators.\
+  **Why** — Phone hardware and system gestures leave controls visible and reachable.
+- **UI-13 — Light and dark mode parity.** In both themes, verify every surface, border, badge, chart, and focus ring against the applicable contrast targets and check for unstyled or invisible states.\
+  **Why** — Content and controls stay legible when people change their phone's appearance.
+- **UI-14 — Immediate tap feedback.** Show visible feedback within `100 ms` of every tap, clear the active state, prevent unintended WebKit tap-highlight flashes, and respect `prefers-reduced-motion`.\
+  **Why** — People can tell that a tap registered without tapping again or relying on motion.
+- **UI-15 — Restore scroll on Back.** When Back returns from a drilled detail, restore the parent page's previous scroll offset.\
+  **Why** — People can resume reading a long list on their phone without finding their place again.
+- **UI-16 — Minimum touch targets and spacing.** Give every tap target an interactive area of at least `44 × 44 px` and leave a clear gap between neighboring hit areas.\
+  **Why** — Thumb taps reach the intended control even when adjacent actions are close.
+
+### Finding → Rule process
+
+For every UX defect found by the owner, QA, a reviewer, or any lane, ship all three in the same batch.
+
+- Add a numbered rule to this catalog and give it a one-line **Why** grounded in mobile comfort.
+- Add an automated check in the product repository that enforces the rule.
+- Cite the rule ID in the PR.
 
 ## 3. Why
 
 ### 3.1 Principles and references (short)
 
-- **Mobile comfort:** at `≤ 720px`, keep filters and secondary actions inline in the title/header row or fold them behind a filter chip, overflow menu, or sheet; never add a standalone control bar line. Top-level roots have no back button, while drilled-down pages always show a deterministic parent-back button, including on direct URL entry. At `> 720px`, use clickable root-to-current breadcrumbs and no back buttons. These rules keep the phone screen comfortable to navigate and leave room for content.
 - **Visual hierarchy:** distinguish primary, secondary, and metadata levels with size, muted tone, and selective `400`/`500`/`600` weight—not uniform bold. ([Refactoring UI](https://refactoringui.com/); [Apple HIG Typography](https://developer.apple.com/design/human-interface-guidelines/typography); [Material 3 Typography](https://m3.material.io/styles/typography/overview))
 - **Restraint / color:** neutral surfaces and hairline borders carry structure; reserve semantic color for genuine alerts or the single primary action, and keep appearance parity across themes. ([Vercel Geist](https://vercel.com/geist/introduction); [Linear UI redesign](https://linear.app/now/how-we-redesigned-the-linear-ui); [Stripe accessible color systems](https://stripe.com/blog/accessible-color-systems); [Apple HIG Color](https://developer.apple.com/design/human-interface-guidelines/color))
 - **Consistency:** use one shape family per row/group, equal padding for equal controls, and a shared spacing scale across Ostrom, Semon, Kirzner, AWB, and artifacts. ([Apple HIG Layout](https://developer.apple.com/design/human-interface-guidelines/layout); [Material 3 Shape](https://m3.material.io/styles/shape/corner-radius-scale))

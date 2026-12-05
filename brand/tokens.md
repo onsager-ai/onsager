@@ -8,6 +8,8 @@ The monochrome mark uses an integer 32 × 32 grid with a 10 × 10 central square
 
 The [UI aesthetics guidelines](../docs/ui-aesthetics-guidelines.md#2-answer) open with the owner's mobile comfort principle: “The general guidelines should be to let users feel comfortable when using mobile apps.”
 
+Use the [Shared UX Rules](../docs/ui-aesthetics-guidelines.md#shared-ux-rules) and the [interface parity rules](../docs/interface-parity.md) when applying these tokens in a product.
+
 Use the system color preference by default. Set `data-theme="light"` or `data-theme="dark"` on `<html>` to override it. Remove the attribute to restore the system preference.
 
 Copy `brand/tokens.css` into the consumer at the path shown and pin the copy to an Onsager commit.
@@ -25,8 +27,8 @@ For example, set the page background to `var(--onsager-canvas)` and card backgro
 - **Links and focus.** Underline inline links. Use the focus color, width and offset with `:focus-visible` and keep the outline visible beyond the control.
 - **Charts.** Use the chart series colors in order, plus distinct shapes, dashes or direct text labels. Check a minimum 3:1 contrast for meaningful marks against the actual plot surface after applying any opacity. Use a text alternative or readout for the data.
 - **Status badges.** Show a visible label for every variant. Use good for a positive result, watch for something that needs attention, bad for a negative result, and not measured when evidence is absent. Use the corresponding ink and fill together. Keep unknown states distinct from zero and from failure.
-- **Pills and filters.** Compact labels and interactive filters share pill geometry. Keep filter targets large enough for touch and expose selected state programmatically. Selections persist across refresh and navigation; follow the [persistent selections rule](../docs/ui-aesthetics-guidelines.md#2-answer) for URL precedence, per-surface storage, and Reset behavior. At `≤ 720px`, keep filters and secondary actions inline in the title/header row or fold them behind a filter chip, overflow menu, or sheet, rather than wrapping them onto standalone control lines.
-- **Summary drill-ins.** Link each tappable metric tile, summary block, alert row, and status/freshness chip to an explicit URL target; follow the [drill-in rule](../docs/ui-aesthetics-guidelines.md#2-answer) for URL filters, scroll position, temporary highlight, resolved items, and parent-back behavior.
+- **Pills and filters.** Compact labels and interactive filters share pill geometry. Keep filter targets large enough for touch and expose selected state programmatically. Follow [UI-02 and UI-07](../docs/ui-aesthetics-guidelines.md#shared-ux-rules) for mobile control placement, persistence, and Reset behavior.
+- **Summary drill-ins.** Follow [UI-08](../docs/ui-aesthetics-guidelines.md#shared-ux-rules) for URL targets, scrolling, temporary highlights, resolved items, and Back behavior.
 - **Bottom tabs.** For stable top-level destinations, give each tab a visible label, expose the current page, respect the safe area and leave enough content clearance. Use a compact bar for primary destinations.
 - **Cards and empty states.** Start with a flat surface and a decorative hairline. Explain why a section is empty and provide a way forward when one exists.
 - **Loading and progress.** Keep a visible status for the entire wait. Preserve the layout with a placeholder on first load or keep the last result visible during refresh. Label progress and show a count or percentage only when the total is known. Respect reduced-motion preferences.
