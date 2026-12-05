@@ -68,6 +68,8 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
   **Why** — Readers can scan multi-column information on a phone without squeezing or sideways scrolling.
 - **UI-23 — Compute catalog counts.** Counts shown on index and library pages are computed at build or render time from the entries displayed, rather than maintained as prose totals. Verify with a build or CI assertion matching displayed counts against rendered entry counts.\
   **Why** — Readers can trust that a catalog's stated size matches what they can browse.
+- **UI-24 — Never sum different units; every ratio names its unit.** Never add counts of different kinds of work (such as completed goals and merged PRs) into one combined total, chart series, or denominator. Display each unit separately (separate figures or separate chart series), and name the denominator unit explicitly on every ratio (for example “Cost per goal done” or “Interactions per merged PR”, never “Cost / unit” or “Interactions / unit”). Verify with an automated test that fails if distinct work units are summed or an unlabeled per-unit ratio is rendered.\
+  **Why** — Mixing different units hides real progress and makes trends and costs misleading at a glance on a phone.
 
 ### Public Bilingual (`zh`) Pattern
 
