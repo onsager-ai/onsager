@@ -14,6 +14,7 @@ How can Onsager UIs feel polished while preserving styles people like?
 
 - **Principles:** hierarchy, restraint, consistency, and optical balance; preserve house style.
 - **Mobile comfort:** keep frequent actions within thumb reach, give content space, and make each tap respond visibly.
+- **Persistent selections:** Every filter, chip, tab, and segmented control on every surface keeps its value across refresh and when navigating away and returning. Store selections in the URL hash or query so refreshes and shared links restore them, and remember the last choice per surface in `localStorage` (inside `try/catch`) for top-level navigation returns. URL values always take precedence. Show **Reset** only when a selection differs from its default; Reset restores defaults and clears that surface's URL parameters and stored entry.
 - **Tokens:** 4 px grid, size-scaled radii, 15 px minimum text, quiet neutrals, selective fills.
 - **Gate:** 12 yes/no checks and matched phone/desktop, light/dark screenshots for internal review and rollback.
 - **Practice:** direction work (new screen, redesign, or unclear direction) gets an interactive mockup; polish gets no mockup and ships under the process below.
