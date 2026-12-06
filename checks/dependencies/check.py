@@ -332,7 +332,7 @@ def scan_known_calls(consumer, source, emit, warnings, schedules):
         schedule = schedules(re.escape(stem), rf'\b{re.escape(stem)}\b')
         if not schedule:
             return
-        shell_ostrom = r"""(?:[^\s"']*/)?ostrom|"\$OSTROM_BIN""""
+        shell_ostrom = r'(?:[^\s"\x27]*/)?ostrom|"\$OSTROM_BIN"'
         remote = r'(?:ssh|"\$SSH_BIN")[ \t]+'
         # The rollup passes a JSON argument. Digest and pricing feed JSON to
         # stdin. Bound each match to the corresponding shell data flow.
