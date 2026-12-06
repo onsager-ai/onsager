@@ -24,4 +24,17 @@ jobs:
           cache-dependency-path: checks/ui/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium webkit
+      - name: Install released Duhem used by the shared VD
+        run: |
+          install_dir="$RUNNER_TEMP/duhem-0.9.7"
+          mkdir -p "$install_dir"
+          cd "$install_dir"
+          archive=duhem-0.9.7-linux-x64.tar.gz
+          curl --fail --silent --show-error --location \
+            "https://github.com/onsager-ai/duhem/releases/download/v0.9.7/$archive" -o "$archive"
+          printf '%s  %s\n' 17917df93f0a7eccdba393de32e9114a44a854851f7ae0c0b735c4d41b21095a "$archive" | sha256sum --check
+          tar -xzf "$archive" ./duhem
+          ./duhem browser install --with-deps
+          echo "$install_dir" >> "$GITHUB_PATH"
+      - run: duhem validate duhem/ui-25.vd.yml
       - run: npm test

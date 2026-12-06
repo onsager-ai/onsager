@@ -95,7 +95,7 @@ export function assertRouteCoverage(canonicalRoutes, checkedRoutes) {
   assert.equal(extra.length, 0, `UI-25/UI-26 routes outside inventory: ${extra.join(', ')}`);
 }
 
-export async function assertTopbar(page, { brand, back = false, folded = [] }) {
+export async function assertTopbar(page, { brand, back = false }) {
   const rule = 'UI-25';
   const bar = page.locator('[data-ui-topbar]');
   const row = await visibleBox(bar, `${rule} expected one visible topbar row`);
@@ -113,13 +113,11 @@ export async function assertTopbar(page, { brand, back = false, folded = [] }) {
     direction: getComputedStyle(node).direction,
   }));
   assert(scrollWidth <= width + tolerance, `${rule} horizontal page overflow`);
-  assert.equal(await bar.locator('[data-ui-freshness]').count(), 0,
-    `${rule} freshness belongs with page content`);
   assert.equal(await bar.locator(`${slot('back')}:visible`).count(), Number(back),
     `${rule} wrong Back slot for this route and viewport`);
 
   const slots = await bar.locator('[data-ui-topbar-slot]:visible').all();
-  const order = ['back', 'brand', 'title', 'controls', 'overflow'];
+  const order = ['back', 'brand', 'title', 'info', 'controls'];
   const positions = new Map();
   let previousIndex = -1;
   let previousBox;
@@ -135,61 +133,27 @@ export async function assertTopbar(page, { brand, back = false, folded = [] }) {
       `${rule} ${name} overlaps or is visually out of order`);
     const start = direction === 'rtl' ? width - box.x - box.width : box.x;
     const end = start + box.width;
-    positions.set(name, { x: ['controls', 'overflow'].includes(name) ? end : start, y: box.y });
+    // The info icon follows the end of the title, which varies with its text.
+    if (name !== 'info') positions.set(name, { x: name === 'controls' ? end : start, y: box.y });
     previousIndex = index;
     previousBox = box;
   }
 
-  const actions = new Map();
-  let previousAction;
-  let primary = 0;
-  for (const action of await bar.locator(
-    `${slot('controls')} :is(button, a[href], [role=button]):visible`,
-  ).all()) {
-    const variant = await action.getAttribute('data-ui-action');
-    assert(['primary', 'secondary'].includes(variant), `${rule} action needs a shared variant`);
-    if (variant === 'primary') primary++;
-    const box = await visibleBox(action, `${rule} expected a visible inline action`);
-    assert(!previousAction || (ordered(previousAction, box, direction) &&
-      Math.abs(previousAction.y + previousAction.height / 2 - box.y - box.height / 2) <= tolerance),
-    `${rule} inline actions wrap, overlap, or are visually out of order`);
-    previousAction = box;
-    await readableLabel(action.locator(label), `${rule} inline control label is missing or clipped`);
-    const style = await styleOf(action, [
+  let selectorStyle;
+  let previousSelector;
+  for (const selector of await bar.locator(`${slot('controls')} [data-ui-topbar-selector]:visible`).all()) {
+    const box = await visibleBox(selector, `${rule} expected a visible primary selector`);
+    assert(!previousSelector || (ordered(previousSelector, box, direction) &&
+      Math.abs(previousSelector.y + previousSelector.height / 2 - box.y - box.height / 2) <= tolerance),
+    `${rule} primary selectors wrap, overlap, or are visually out of order`);
+    previousSelector = box;
+    await readableLabel(selector.locator(label), `${rule} selector label is missing or clipped`);
+    const style = await styleOf(selector, [
       'background-color', 'color', 'border-top-width', 'border-top-style', 'border-top-color',
       'border-top-left-radius', 'padding-inline-start', 'padding-inline-end', 'font-size', 'font-weight',
     ]);
-    if (actions.has(variant)) {
-      assert.deepEqual(style, actions.get(variant), `${rule} mismatched ${variant} action style`);
-    }
-    actions.set(variant, style);
-  }
-  assert(primary <= 1, `${rule} more than one primary topbar action`);
-
-  if (folded.length) {
-    const trigger = bar.locator(slot('overflow')).and(bar.getByRole('button', { name: /\S/ }));
-    await visibleBox(trigger, `${rule} folded controls need a named overflow button`);
-    const panel = page.locator('[data-ui-topbar-overflow]');
-    assert.equal(await panel.count(), 1, `${rule} missing overflow panel`);
-    const panelId = await panel.getAttribute('id');
-    assert(panelId && await trigger.getAttribute('aria-controls') === panelId,
-      `${rule} overflow button must reference the panel`);
-    assert.equal(await trigger.getAttribute('aria-expanded'), 'false', `${rule} overflow starts open`);
-    assert(!await panel.isVisible(), `${rule} folded panel starts visible`);
-    for (const {role, name} of folded) {
-      assert.equal(await bar.getByRole(role, { name, exact: true }).count(), 0,
-        `${rule} ${name} should be folded`);
-    }
-    await trigger.click({ timeout: 2000 });
-    for (const {role, name} of folded) {
-      const entry = panel.getByRole(role, { name, exact: true });
-      await readableLabel(entry.locator(label), `${rule} cannot read ${name} in overflow`);
-      assert(await entry.isEnabled(), `${rule} ${name} is disabled in overflow`);
-    }
-    assert.equal(await trigger.getAttribute('aria-expanded'), 'true', `${rule} overflow did not open`);
-    await page.keyboard.press('Escape');
-    await panel.waitFor({ state: 'hidden', timeout: 2000 });
-    assert.equal(await trigger.getAttribute('aria-expanded'), 'false', `${rule} overflow did not close`);
+    if (selectorStyle) assert.deepEqual(style, selectorStyle, `${rule} mismatched selector style`);
+    selectorStyle = style;
   }
 
   return {
@@ -198,9 +162,157 @@ export async function assertTopbar(page, { brand, back = false, folded = [] }) {
     titleStyle: await styleOf(titleLabel, ['font-family', 'font-size', 'font-weight', 'line-height']),
     brandWidth: brandBox.width,
     brandHeight: brandBox.height,
-    actions,
+    selectorStyle,
     positions,
   };
+}
+
+const controlRoles = [
+  'button', 'link', 'combobox', 'listbox', 'tab', 'checkbox', 'radio', 'switch',
+  'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'textbox', 'searchbox', 'spinbutton', 'slider',
+];
+const optionRoles = ['menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'radio', 'checkbox'];
+const explanationName = /^(?:about(?: this (?:page|tab))?|page (?:help|info)|关于(?:此页|本页)?|页面说明)$/iu;
+const resetName = /^(?:reset|clear|restore defaults?)(?:\b|$)|^(?:重置|清除|清空|恢复默认)/iu;
+
+// ARIA name matching includes aria-labelledby, icon-only actions, and native
+// semantics. Limiting the search to controls leaves a page named About valid.
+function roles(scope, names, name) {
+  return names.map((role) => scope.getByRole(role, name ? { name } : {}))
+    .reduce((combined, locator) => combined.or(locator));
+}
+
+export async function assertTopbarContents(page, {
+  bar = page.locator('[data-ui-topbar]'), resetAliases = resetName, shellNavigation = [],
+} = {}) {
+  const rule = 'UI-25';
+  await visibleBox(bar, `${rule} expected one visible topbar row`);
+  const selector = bar.locator(`${slot('controls')} [data-ui-topbar-selector]:visible`);
+  const info = bar.locator(`${slot('info')}:visible`);
+  const chromeSelectors = [slot('back'), slot('brand'), ...shellNavigation];
+  const chrome = bar.locator(chromeSelectors.join(', '));
+  const controls = roles(bar, controlRoles).and(bar.locator(':visible'));
+  const reset = roles(page, controlRoles, resetAliases);
+  const explanation = roles(page, controlRoles, explanationName);
+  const named = roles(page, controlRoles, /\S/);
+  const disclosed = new Set();
+  const panels = [];
+
+  async function inspectMenu(trigger, filter, topLevel = false) {
+    const expanded = await trigger.getAttribute('aria-expanded');
+    const refs = await trigger.getAttribute('aria-controls');
+    if (expanded === null && refs === null) {
+      assert(!topLevel || await trigger.evaluate((node) => node.matches('select, input[list]')),
+        `${rule} primary selector needs a native selection control or disclosure`);
+      return;
+    }
+    assert(['true', 'false'].includes(expanded) && refs && /^\S+$/.test(refs),
+      `${rule} selector disclosure needs aria-expanded and one controlled panel`);
+    assert(!disclosed.has(refs), `${rule} repeated selector panel ${refs}`);
+    disclosed.add(refs);
+    const panel = page.locator(`[id=${JSON.stringify(refs)}]`);
+    assert.equal(await panel.count(), 1, `${rule} missing selector panel ${refs}`);
+    if (topLevel) panels.push(panel);
+    if (expanded === 'false') {
+      assert(!await panel.isVisible(), `${rule} closed selector panel ${refs} is visible`);
+      await trigger.click({ timeout: 2000 });
+    }
+    try {
+      await panel.waitFor({ state: 'visible', timeout: 2000 });
+      assert.equal(await trigger.getAttribute('aria-expanded'), 'true', `${rule} selector ${refs} did not open`);
+      for (const entry of await roles(panel, controlRoles).and(panel.locator(':visible')).all()) {
+        // Descendants of an open nested panel are checked with that panel's owner.
+        if (await entry.evaluate((node, id) => {
+          const parentMenu = node.parentElement.closest('[role="menu"], [role="listbox"]');
+          return Boolean(parentMenu && parentMenu.id !== id && parentMenu.closest(`[id=${CSS.escape(id)}]`));
+        }, refs)) continue;
+        const clearsFilter = await entry.and(reset).count() > 0;
+        const markedClear = await entry.getAttribute('data-ui-filter-clear') !== null;
+        if (clearsFilter || markedClear) {
+          assert(filter, `${rule} reset/clear belongs inside its own filter`);
+          assert(clearsFilter && markedClear, `${rule} filter clear needs its accessible action name and marker`);
+          continue;
+        }
+        assert(!await entry.and(explanation).count(), `${rule} page explanation belongs by the title or with page content`);
+        assert(await entry.and(roles(panel, optionRoles)).and(panel.locator('[data-ui-topbar-choice]')).count(),
+          `${rule} selector panel ${refs} contains a secondary control: ${await entry.ariaSnapshot()}`);
+        assert(await entry.and(named).count(), `${rule} selector ${refs} contains an unnamed choice`);
+        await inspectMenu(entry, filter);
+      }
+    } finally {
+      if (expanded === 'false') {
+        // Return the page to the state it had before the audit.
+        await page.keyboard.press('Escape');
+        await panel.waitFor({ state: 'hidden', timeout: 2000 });
+        assert.equal(await trigger.getAttribute('aria-expanded'), 'false', `${rule} selector ${refs} did not close`);
+      }
+    }
+  }
+
+  const standalone = [];
+  for (const entry of await controls.all()) {
+    if (await entry.and(chrome.or(chrome.locator('*'))).count()) continue;
+    if (!await entry.evaluate((node) => node.checkVisibility({ opacityProperty: true, visibilityProperty: true }))) continue;
+    if (await entry.and(selector).count()) {
+      assert(await entry.and(named).count(), `${rule} primary selector needs an accessible name`);
+      assert(!await entry.and(reset).count(), `${rule} reset/clear cannot itself be a primary selector`);
+      assert(!await entry.and(explanation).count(), `${rule} page explanation cannot be a primary selector`);
+      await inspectMenu(entry, await entry.getAttribute('data-ui-topbar-filter') !== null, true);
+    } else if (!await entry.and(info).count()) {
+      standalone.push(entry);
+    }
+  }
+
+  const unexpected = [];
+  for (const entry of standalone) {
+    let inMenu = false;
+    for (const panel of panels) {
+      if (await entry.and(panel.locator('*')).count()) inMenu = true;
+    }
+    if (!inMenu) unexpected.push((await entry.ariaSnapshot()).trim());
+  }
+  assert(!unexpected.length, `${rule} standalone topbar controls: ${unexpected.join('; ')}`);
+
+  const strayText = await bar.evaluate((row, allowedSlots) => {
+    const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const text = walker.currentNode;
+      const parent = text.parentElement;
+      if (!text.textContent.trim() || parent.closest(allowedSlots) ||
+          !parent.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })) continue;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const box = range.getBoundingClientRect();
+      if (box.width > 1 && box.height > 1) return text.textContent.trim();
+    }
+    return null;
+  }, [...chromeSelectors, slot('title'), slot('info'), '[data-ui-topbar-selector]', '[role="menu"]', '[role="listbox"]', 'svg'].join(', '));
+  assert(!strayText, `${rule} text outside the page title and primary selectors: ${strayText}`);
+
+  if (await info.count()) {
+    const trigger = info.and(bar.getByRole('button', { name: /\S/ }));
+    const button = await visibleBox(trigger, `${rule} title info needs an accessible button`);
+    assert(!await trigger.and(reset).count(), `${rule} reset/clear cannot be the title info button`);
+    const icon = await visibleBox(trigger.locator('svg, [data-ui-info-icon]:not(svg)'), `${rule} title info needs one icon`);
+    assert(icon.width <= 24 && icon.height <= 24, `${rule} title info icon exceeds 24 CSS px`);
+    const title = await visibleBox(bar.locator(slot('title')), `${rule} title info needs the page title`);
+    const gap = Math.max(button.x - (title.x + title.width), title.x - (button.x + button.width));
+    assert(gap >= -tolerance && gap <= 12 &&
+      button.y < title.y + title.height && title.y < button.y + button.height,
+    `${rule} info button must sit beside the page title`);
+    assert(!await trigger.evaluate((node) => {
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const text = walker.currentNode;
+        if (!text.textContent.trim() || text.parentElement.closest('svg')) continue;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const { width, height } = range.getBoundingClientRect();
+        if (width > 1 && height > 1) return true;
+      }
+      return false;
+    }), `${rule} title info must be icon-only`);
+  }
 }
 
 export function assertTopbarAlignment(reference, current) {
@@ -217,11 +329,8 @@ export function assertTopbarAlignment(reference, current) {
     }
   }
   assert.deepEqual(current.titleStyle, reference.titleStyle, `${rule} title styling differs between routes`);
-  for (const [variant, style] of current.actions) {
-    if (reference.actions.has(variant)) {
-      assert.deepEqual(style, reference.actions.get(variant),
-        `${rule} ${variant} action styling differs between routes`);
-    }
+  if (reference.selectorStyle && current.selectorStyle) {
+    assert.deepEqual(current.selectorStyle, reference.selectorStyle, `${rule} selector styling differs between routes`);
   }
 }
 

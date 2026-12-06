@@ -1,15 +1,17 @@
 # Shared UI browser checks
 
-Run the fixtures with Node 24 and Playwright.
+Run the fixtures with Node 24, Playwright, and Duhem v0.9.7 on `PATH`.
 
 ```sh
 cd checks/ui
 npm ci
 npx playwright install --with-deps chromium webkit
+duhem browser install --with-deps
+duhem validate duhem/ui-25.vd.yml
 npm test
 ```
 
-GitHub Actions runs the same command on every pull request in this repository. The suite tests passing shells at 360, 390, and 1280 px in light and dark with Chromium and WebKit. It also asserts that the checks reject individual changes for clipped titles and filter labels, shifted titles, a missing brand, competing action styles, freshness inside the bar, a missing folded control, route-owned shell, topbar, page header, or navigation, and missing shared components, a 2 CSS px slot shift, a new route without a matching journey, missing tab labels, and missing, misplaced, exposed, or mixed-family glyphs. At 390 CSS px in both themes and engines, the fixtures also exercise native zero and synthetic 0 and 34 CSS px insets, missing or doubled insets, blank space below the controls or their content, and genuine versus false More overflow.
+GitHub Actions runs the fixtures in Chromium and WebKit. Cases cover 360, 390, and 1280 CSS px in light and dark. The UI-25 controls cover clipped labels, shifted slots, missing shared components, an About title, a named title icon, standalone About and localized Clear actions, nested portaled menus, and filter default, changed, and cleared states. UI-12 and UI-26 retain the simulated inset, primary tab label, icon, overflow, and route coverage controls.
 
 ## Use in a product
 
@@ -23,12 +25,14 @@ Import [shared.mjs](shared.mjs) from a checkout pinned to a reviewed commit. The
 | `data-ui-topbar` | The single topbar row inside or on the shell banner |
 | `data-ui-page-header` | The shared page header outside the main outlet. It can coincide with the topbar or its title slot. |
 | `data-ui-navigation` | The app's shared primary navigation outside the main outlet. One navigation is visible per viewport. |
-| `data-ui-topbar-slot="back\|brand\|title\|controls\|overflow"` | The visible slots in reading order. The controls slot contains the inline buttons and links. The overflow slot is the trigger button. |
+| `data-ui-topbar-slot="back\|brand\|title\|info\|controls"` | Back and brand belong to the shell. The visible page slots hold the title, optional named info icon, and primary selectors in reading order. |
 | `data-ui-brand="…"` | The brand slot, with the same product mark key across routes |
-| `data-ui-action="primary\|secondary"` | Inline actions. Use the product's shared style for each variant. |
-| `data-ui-topbar-overflow` | The disclosure panel with an ID referenced by the trigger's `aria-controls` |
+| `data-ui-topbar-selector` | A named primary selection control within the controls slot. Disclosures use `aria-expanded` and `aria-controls` to reference the panel by ID, including portaled panels. |
+| `data-ui-topbar-filter` | Add to the selector that owns a filter when its menu offers Clear/Reset. |
+| `data-ui-filter-clear` | The named Clear/Reset action inside its owning filter menu. |
+| `data-ui-topbar-choice` | A selectable option in a panel opened by a primary selector. Add it to the option itself, including submenu triggers. |
 | `data-ui-freshness` | Freshness text next to the data or in the page status area |
-| `data-ui-label` | The element wrapping the visible words of a checked title, inline action, folded control, heading, or navigation item |
+| `data-ui-label` | The element wrapping the visible words of a checked title, selector, heading, or navigation item |
 | `data-ui-icon="…"` | The decorative glyph, with a key identifying the product's chosen icon family and `aria-hidden="true"` |
 | `data-ui-icon-omit="…"` | On a checked item whose icon would add no information. Give the reason. Mobile tabs always require their icons. |
 
@@ -39,8 +43,9 @@ Call the helpers from [`scripts/pwa-gate/journeys.mjs`](https://github.com/onsag
 - Call `assertSharedShell(page, { chromeSelectors })` on every route. It requires the app's shared shell, banner, topbar, page header, primary navigation, and main outlet. It rejects app-chrome markers, banners, direct-child headers, and the supplied app-specific CSS selectors inside the main outlet. Choose selectors that identify the app's page-level chrome. Nested content headers and local tab navigation are valid. Check the product renderer for source ownership because arbitrary markup can mimic shared components in the DOM.
 - Read canonical route IDs from the product router's own registration or exported inventory. Keep them independent of the journey cases. For parameterized routes, map a seeded real URL to each registered pattern ID. For each viewport and theme, record each route only after running both rules, and call `assertRouteCoverage(canonicalRouteIds, checkedRouteIds)`. Let missing routes, navigation errors, and rule violations fail the product PR.
 
-- Call `assertTopbar(page, { brand, back, folded })` for each shared-shell route after it renders. Pass the chosen product mark key, whether Back should be visible for this route and width, and the expected `{ role, name }` entries for controls folded into overflow. For example, Analytics on phone should exercise its actual filter, time range, and About entries, plus Reset in a state with non-default selections if Reset is folded. Pass the expected entries from the journey, using the actual names in that locale.
-- Compare each topbar result to the other routes at the same viewport, theme, and locale with `assertTopbarAlignment(reference, current)`. This catches alignment drift such as a title offset on Pending and compares the rendered styling of same-variant actions. Optional slots are compared wherever both routes render them.
+- Run [the shared UI-25 VD](duhem/ui-25.vd.yml) with Duhem v0.9.7 against the populated preview. Supply `pages` records with `url`, `ready`, `width`, and `height`. Supply `filters` records for the same route and viewport with a `trigger`, its `menu`, a `change` option, a `clear` action, and `default_selection` and `changed_selection` locators. The last four selectors are relative to the menu. For example, bind the Analytics range menu at 390 CSS px with its 7d and Today items and the associated Clear action. Match the selected state as well as the item name, and bind a changed filter on each relevant Analytics tab.
+- Run `assertTopbarContents(page)` for each rendered route. It checks actual interactive roles and accessible names in the row and opens named selector disclosures, including nested and portaled menus. Reset and Clear are allowed in the owning filter, with the VD covering when they appear. To diagnose existing markup, pass a locator with `{ bar }`. Supply `resetAliases` as a regular expression for additional localized names in the app and retain other names the app supports.
+- Separately call `assertTopbar(page, { brand, back })` after each route renders. Compare its result with other routes using `assertTopbarAlignment(reference, current)` at matched viewport, theme, and locale. This checks rendered layout and styling. The shell's Back and brand slots are exempt from the page-control inventory.
 - Call `assertIcons(items, { set })` with the icon family and locators for headings, ordinary navigation destinations, and opened menu items. Call `assertMobileTabs(tabs, { set, overflow })` for all visible bottom-bar controls at phone widths, including More when present. Select items by role within the corresponding region so missing markers fail. Supply `overflow: { trigger, panel, name }` with the More button locator, controlled panel locator, and localized accessible name. The helper opens More, checks for a named secondary destination, and closes it with Escape. More must contain a destination beyond those already in the bar.
 - Call `assertBottomBarClearance(bar, { controlSelector, normalPadding, controlPadding, simulatedInset })` on the visible bottom bar with the CSS selector for its controls and the [spacing inputs below](#bottom-bar-release-check). For a synthetic Ostrom replay set `:root { --tabbar-inset: 34px !important; }` before measuring, pass `simulatedInset: 34`, and remove the injected style afterward. Also run without the override or `simulatedInset` to exercise unmodified browser CSS.
 
