@@ -24,7 +24,7 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
 
 - **UI-01 — Deterministic Back and desktop breadcrumbs.** At `≤ 720 px`, omit Back on top-level roots and link drilled pages to their parent even on direct URL entry. At `> 720 px`, show clickable root-to-current breadcrumbs and omit Back.\
   **Why** — A predictable way back helps people explore on a phone without losing their bearings.
-- **UI-02 — Inline or folded mobile controls.** At `≤ 720 px`, keep filters and secondary actions inline in the title/header row or fold them behind a chip, menu, or sheet. Prevent them from wrapping onto standalone control lines.\
+- **UI-02 — Inline or folded mobile controls.** At `≤ 720 px`, keep primary selectors beside the page title as in UI-25. Put other filters and secondary actions with the content they affect, inline in a section or behind its chip, menu, or sheet. Prevent controls from wrapping onto standalone lines.\
   **Why** — A compact header leaves more of the phone screen for content.
 - **UI-03 — Keep internal state off public pages.** Omit internal lane names, decision and triage tags, private hostnames, and operator jargon from public-facing views.\
   **Why** — Familiar language makes public pages easier to scan on a phone.
@@ -73,7 +73,7 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
 
 - **UI-25 — Use one shared page shell and global topbar per product.** Every application route renders the shared shell and its topbar. Keep the product mark in shared app chrome. The page topbar contains the page title, an optional accessible info icon beside it, and the main selectors. Keep title typography and corresponding slot positions aligned across routes. Verify both UI-25 and UI-26 on every pull request against the canonical router inventory. See [Global topbar](#global-topbar).\
   **Why** — People can tell which page they are on and reach its controls even on a narrow phone.
-- **UI-26 — Use meaningful icons and visible tab labels.** Choose one icon set per product. Lead page titles, section headings, navigation destinations, and menu items with a meaningful icon. Give each primary mobile tab a short visible label beside or below its icon that fits on one line at 390 CSS px. Only the named More button for actual overflow may use an icon alone. See [Icons and labels](#icons-and-labels).\
+- **UI-26 — Use meaningful icons and visible tab labels.** Choose one icon set per product. Lead page titles, section headings, navigation destinations, and menu items with a meaningful icon. Give each primary mobile tab a short visible label beside or below its icon that fits on one line at 390 CSS px. In the mobile tab bar, only the named More button for actual overflow may use an icon alone. See [Icons and labels](#icons-and-labels).\
   **Why** — Familiar shapes help people scan, and visible words make each destination clear.
 
 ### Global topbar
