@@ -26,15 +26,21 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - name: Install released Duhem used by the shared VD
         run: |
-          install_dir="$RUNNER_TEMP/duhem-0.9.7"
+          install_dir="$RUNNER_TEMP/duhem-0.9.8"
           mkdir -p "$install_dir"
           cd "$install_dir"
-          archive=duhem-0.9.7-linux-x64.tar.gz
+          archive=duhem-0.9.8-linux-x64.tar.gz
           curl --fail --silent --show-error --location \
-            "https://github.com/onsager-ai/duhem/releases/download/v0.9.7/$archive" -o "$archive"
-          printf '%s  %s\n' 17917df93f0a7eccdba393de32e9114a44a854851f7ae0c0b735c4d41b21095a "$archive" | sha256sum --check
+            "https://github.com/onsager-ai/duhem/releases/download/v0.9.8/$archive" -o "$archive"
+          printf '%s  %s\n' 3692131f29118ad0a44851505e036fc2c467d9ff707b9f55268d847a0bcde309 "$archive" | sha256sum --check
           tar -xzf "$archive" ./duhem
-          ./duhem browser install --with-deps
+          ./duhem --version | grep -Fx 'duhem 0.9.8+3665bed (schema v0.9.8)'
+          ./duhem browser install --with-deps | tee browser-install.log
+          sidecar=$(sed -n 's/^Sidecar: //p' browser-install.log)
+          "$sidecar/node_modules/.bin/playwright" install --with-deps webkit
+          printf 'DUHEM_SIDECAR_DIR=%s\n' "$sidecar" >> "$GITHUB_ENV"
           echo "$install_dir" >> "$GITHUB_PATH"
       - run: duhem validate duhem/ui-25.vd.yml
       - run: npm test
+        env:
+          DUHEM_UI_CANDIDATE: duhem
