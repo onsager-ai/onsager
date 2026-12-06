@@ -42,7 +42,8 @@ class Source:
             start = match.end() - len(match[0].lstrip())
             if self.code[start].strip():
                 return match
-            if self.path.endswith(".sh") and pattern.startswith("^") and self.code[start:match.end()].strip():
+            if (Path(self.path).suffix in {"", ".sh"} and pattern.startswith("^")
+                    and self.code[start:match.end()].strip()):
                 # Shell permits a quoted command word such as "$PYTHON_BIN".
                 return match
         return None
@@ -205,32 +206,52 @@ def scan(consumer, files):
 
 
 def scan_calls(source, emit, warnings):
-    # Literal targets and the two public, owner-specific client origin names.
+    # Resolve known literal calls and owner-bound URL construction. For a
+    # dynamic method, the call gives coverage evidence but no policy verdict.
     http = re.compile(
         r'\b(?P<call>fetch(?:er|Impl)?|getJson|requests\.(?:get|post|put|patch|delete))\('
-        r'\s*(?:new URL\(\s*)?(?P<arg>"[^"\n]*"|\x27[^\x27\n]*\x27|\x60[^\x60]*\x60|[\w.]+)'
-        r'(?P<options>\s*,\s*\{[^{}]{0,250})?'
+        r'\s*(?:new URL\(\s*(?P<route>"[^"\n]*"|\x27[^\x27\n]*\x27)\s*,\s*'
+        r'(?P<origin>[\w.]+)\s*\)|'
+        r'(?P<arg>"[^"\n]*"|\x27[^\x27\n]*\x27|\x60[^\x60]*\x60|[\w.]+))'
     )
     for match in http.finditer(source.text):
         if not source.code[match.start()].strip():
             continue
-        target = match["arg"][1:-1] if match["arg"][0] in "\x27\x22\x60" else match["arg"]
-        method = re.search(r'''method\s*:\s*["']([A-Z]+)["']''', match["options"] or "")
-        operation = "write" if (method and method[1] not in {"GET", "HEAD"}
-                                or match["call"] in {"requests.post", "requests.put", "requests.patch",
-                                                     "requests.delete"}) else "read"
         location = source.location(match)
+        target = match["route"] or match["arg"]
+        target = target[1:-1] if target[0] in "\x27\x22\x60" else target
+        suffix = source.text[match.end():match.end() + 250].lstrip()
+        options = re.match(r",\s*(\{[^{}]*\})", suffix)
+        method = re.search(r"""\bmethod\s*:\s*["']([A-Z]+)["']""", options[1]) if options else None
+        call = match["call"]
+        if call.startswith("requests."):
+            operation = "read" if call == "requests.get" else "write"
+        elif call == "getJson" or suffix.startswith(")") or (
+            options and not re.search(r"\bmethod\b|\.\.\.|\[", options[1])
+        ):
+            operation = "read"
+        elif method:
+            operation = "read" if method[1] in {"GET", "HEAD"} else "write"
+        else:
+            warnings.add(f"{location}: HTTP method or target is unresolved")
+            continue
+
+        origin = match["origin"] or ""
         if re.match(r"https://api\.github\.com(?:/|$)", target):
             emit("GitHub", "http", "repository monitoring", location, operation=operation)
-        elif re.fullmatch(r"https://semon\.onsager\.ai/api/analytics/spend(?:\?.*)?", target):
+        elif target == "/api/analytics/spend" and (
+            re.fullmatch(r"(?:\w+\.)?semon(?:BaseUrl|Url|Origin)", origin)
+        ):
             schema = source.find(r"""(?:schema\s*[!=]=?=?\s*|schema:\s*)["']semon-analytics-spend/v2["']""")
             if schema:
                 emit("Semon", "http", "spend v2", location, source.location(schema), operation=operation)
             else:
                 warnings.add(f"{location}: Semon spend contract version is unresolved")
-        elif re.fullmatch(r"https://kirzner\.onsager\.ai/api/monitoring/summary(?:\?.*)?", target):
+        elif target == "/api/monitoring/summary" and (
+            re.fullmatch(r"(?:\w+\.)?kirzner(?:BaseUrl|Url|Origin)", origin)
+        ):
             emit("Kirzner", "http", "monitoring summary", location, operation=operation)
-        elif not target.startswith(("https://", "http://", "/")):
+        elif not target.startswith(("https://", "http://")):
             warnings.add(f"{location}: HTTP target is unresolved")
 
     stores = (
@@ -309,24 +330,33 @@ def scan_known_calls(consumer, source, emit, warnings, schedules):
                                          "ostrom-spend-rollup.sh"}:
         stem = name.removesuffix(".sh")
         schedule = schedules(re.escape(stem), rf'\b{re.escape(stem)}\b')
-        for retirement, producer, sink in (
-            ("spend-rollup", r'^\s*(?:ssh\b.*|(?:\S*/)?ostrom)\s+.*spend query-semon\b', "record-rollup"),
-            ("digest-cost", r'^\s*(?:python3?|"\$PYTHON_BIN")[^\n]*(?:digest_cost_readout\.py|\$DIGEST_SCRIPT)',
-             "record-digest-cost"),
-            ("pricing-pilot", r'^\s*"\$THERMAL_GATE_BIN"[^\n]+"\$PYTHON_BIN" "\$SEMON_PRICING_SCRIPT"',
-             "record-pricing-pilot"),
-        ):
-            # The remote CLI is evidence of a sink only on an actual ssh invocation.
-            write = rf'^\s*ssh\b[^\n]*(?:\\\n[^\n]+)?\bspend {sink}\b'
-            hits = evidence(producer, write)
-            if retirement == "pricing-pilot" and not evidence(
-                r'^SEMON_PRICING_SCRIPT=.*requested_route_pilot\.py'
-            ):
-                hits = ()
-            if hits and schedule:
+        if not schedule:
+            return
+        shell_ostrom = r"""(?:[^\s"']*/)?ostrom|"\$OSTROM_BIN""""
+        remote = r'(?:ssh|"\$SSH_BIN")[ \t]+'
+        # The rollup passes a JSON argument. Digest and pricing feed JSON to
+        # stdin. Bound each match to the corresponding shell data flow.
+        rollup = evidence(
+            rf'^[ \t]*(\w+)=\$\((?:{shell_ostrom})[^\n]*\bspend query-semon\b[^\n]*\)'
+            rf'(?:[^\n]*\n){{1,4}}[ \t]*{remote}[^\n]*'
+            r'\bspend record-rollup\b[^\n]*--rollup[^\n]*\$\{?\1\b'
+        )
+        digest = evidence(
+            r'^[ \t]*(?:python3?|"\$PYTHON_BIN")[^\n]*digest_cost_readout\.py[^\n]*\|\s*'
+            rf'{remote}[^\n]*(?:\\\n[^\n]+)?\bspend record-digest-cost\b[^\n]*--stdin-json'
+        )
+        pricing = evidence(
+            r'^SEMON_PRICING_SCRIPT=.*requested_route_pilot\.py',
+            r'^[ \t]*"\$THERMAL_GATE_BIN"[^\n]+"\$PYTHON_BIN" "\$SEMON_PRICING_SCRIPT"'
+            r'(?:[^\n]*\\\n)?[^\n]*>\s*"\$report_file"',
+            rf'^[ \t]*{remote}[^\n]*(?:\\\n[^\n]+)?\bspend record-pricing-pilot\b'
+            r'[^\n]*--stdin-json[^\n]*<\s*"\$report_file"',
+        )
+        for retirement, hits in (("spend-rollup", rollup), ("digest-cost", digest), ("pricing-pilot", pricing)):
+            if hits:
                 emit("Semon", "scheduled sql copy", retirement, *schedule, *hits, retirement=retirement)
-        if schedule and not evidence(r'^\s*ssh\b'):
-            warnings.add(f"{source.path}: indirect CLI write could not be traced")
+        if not (rollup or digest or pricing):
+            warnings.add(f"{source.path}: indirect CLI read and write could not both be traced")
 
 
 def assess(edge, policy, layers):

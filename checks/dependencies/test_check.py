@@ -19,6 +19,7 @@ class Dependencies(unittest.TestCase):
 const note = 'fetch("https://api.github.com/repos/acme/example")';
 const owner = "platform.sqlite";
 fetch(endpoint);
+fetch("https://api.github.com/repos/acme/example", options);
 fetch("https://api.github.com/repos/acme/example");
 fetch("https://api.github.com/repos/acme/example", {method: "DELETE"});
 new DatabaseSync("/example/platform.sqlite");
@@ -30,7 +31,10 @@ connect("postgresql://localhost/semon");
             [("GitHub", "read", "http"), ("GitHub", "write", "http"),
              ("Ostrom", "read", "raw store"), ("Semon", "read", "raw store")],
         )
-        self.assertEqual(warnings, ["example.ts:5: HTTP target is unresolved"])
+        self.assertEqual(warnings, [
+            "example.ts:5: HTTP target is unresolved",
+            "example.ts:6: HTTP method or target is unresolved",
+        ])
 
     def test_schedule_requires_invoked_reader_and_writer(self):
         files = {
@@ -64,6 +68,25 @@ write_delivery_state()
         edges, _ = scan_text("budget-alerts", files)
         self.assertEqual([(edge.retirement, edge.mechanism) for edge in edges],
                          [("budget-sql", "sql")])
+
+    def test_indirect_cli_requires_transfer_to_persistent_sink(self):
+        files = {
+            "unit/ostrom-spend-rollup.timer": "[Timer]\nOnCalendar=hourly\n",
+            "unit/ostrom-spend-rollup.service": "[Service]\nExecStart=/bin/ostrom-spend-rollup\n",
+            "bin/ostrom-spend-rollup": '''
+rollup=$(ostrom --json spend query-semon)
+ssh example "ostrom spend record-rollup --rollup $rollup"
+python3 digest_cost_readout.py | ssh example "ostrom spend record-digest-cost --stdin-json"
+''',
+        }
+        edges, _ = scan_text("Ostrom", files)
+        self.assertEqual({edge.retirement for edge in edges}, {"spend-rollup", "digest-cost"})
+        files["bin/ostrom-spend-rollup"] = files["bin/ostrom-spend-rollup"].replace(
+            " --rollup $rollup", " --rollup $unrelated"
+        ).replace("| ssh", "| echo ssh")
+        edges, warnings = scan_text("Ostrom", files)
+        self.assertEqual(edges, [])
+        self.assertTrue(any("could not both be traced" in warning for warning in warnings))
 
     def test_distinct_file_retirements(self):
         edges, _ = scan_text("Semon", {
