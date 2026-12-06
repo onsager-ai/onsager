@@ -1,0 +1,32 @@
+verification: UI-25 rendered page topbar title
+inputs:
+  ui: { type: object }
+criteria:
+  - id: UI-25-TITLE
+    description: The page topbar contains the page title, an optional accessible info icon beside it, and the main selectors.
+    checks:
+      - id: UI-25-TITLE.1
+        description: Observe the rendered page title and reject a missing or clipped label.
+        steps:
+          - for_each: $inputs.ui.topbars
+            max: 300
+            as: page
+            steps:
+              - uses: ui/emulate
+                with: { viewport: { width: $page.width, height: $page.height }, color_scheme: $page.theme }
+              - uses: ui/navigate
+                with: { url: $page.url }
+              - id: ready
+                uses: ui/assert-element
+                with: { locator: { css: $page.ready }, expected: visible }
+              - id: title
+                uses: ui/extract
+                with:
+                  locator: { css: '[data-ui-topbar] [data-ui-topbar-slot="title"] [data-ui-label]:visible' }
+                  field: text_geometry
+                  all: true
+        assertions:
+          - $steps.ready.outputs.satisfied == true
+          - $steps.title.outputs.count == 1
+          - $runtime.len($runtime.trim($steps.title.outputs.values[0].text)) > 0
+          - $steps.title.outputs.values[0].fully_visible == true

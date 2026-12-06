@@ -66,3 +66,31 @@ When a physical iPhone is available for a measured check:
 3. On a home-indicator device with a positive inset, apply the same bounds using the measured OS inset rather than a presumed 34 CSS px. Inspect light and dark in portrait and any supported landscape layout. Check that the primary labels remain visible, More opens the secondary menu, the last page content scrolls above the bar, and tabs are reachable without colliding with the home gesture. Record a device pass only when measured and visual checks pass.
 
 The checks use DOM state, rendered styles, and geometry. They verify the declared brand and icon family keys. Reviewers still assess whether the artwork matches those keys, whether each glyph suits its label, whether an omission is justified, and whether the chosen inline controls have the right priority. Product journeys verify what each control does after selection.
+
+## Verification Definitions for the browser primitives
+
+A consumer registers complete files from the pinned pack under `verifications:`
+in its Duhem manifest. The consumer supplies routes, ready selectors and
+independently chosen design expectations. An app-specific definition can cite the
+same UI rule in its criterion without importing part of a shared definition.
+
+| Definition | Bindings | Evidence |
+| --- | --- | --- |
+| [UI-25 row and filter lifecycle](duhem/ui-25.vd.yml) | `pages` and `filters` | Marked title and retired slots, and the filter's default → changed → cleared behavior. Runs on v0.9.7. |
+| [UI-25 title geometry](duhem/ui-25-title-geometry.vd.yml) | `ui.topbars` | The rendered marked title has nonempty text and is fully visible at each bound viewport and theme. |
+| [UI-12 bottom bar](duhem/ui-12-bottom-bar.vd.yml) | `ui.bottom_bars` and explicit native and synthetic inset and gap expectations | Measures the bar edge, padding, a bound control and a rendered label in native and synthetic layout. |
+| [UI-26 mobile tabs](duhem/ui-26-mobile-tabs.vd.yml) | `ui.primary_tabs`, `ui.icon_family`, `ui.more_menus` and `ui.secondary_href` | Single-line visible labels and decorative icon markers on bound primary controls at 390 px, plus the More disclosure and a bound secondary destination. |
+
+The three browser-primitive definitions use rendered text geometry and safe-area
+measurement introduced after v0.9.7. The reference replay used Duhem commit
+`db3a114dbc7f229eaa43693328ed939010cdf056` with its own sidecar. With that
+binary and sidecar installed, use
+`DUHEM_UI_CANDIDATE=/path/to/duhem DUHEM_SIDECAR_DIR=/path/to/sidecar npm test`
+to include the additional Chromium and WebKit fixture comparisons.
+
+Keep the existing route inventory comparison and shared Playwright checks in the
+consumer gate. The staged definitions observe specific bindings. The existing
+checks still cover the full bar's lowest control and icon or text, slot and style
+alignment, additional headings and menus, accessible names, and every scheduled
+and rendered route. The synthetic inset replay also leaves the installed-iPhone
+check described above in place.

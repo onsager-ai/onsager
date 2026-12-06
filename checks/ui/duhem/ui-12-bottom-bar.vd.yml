@@ -1,0 +1,79 @@
+verification: UI-12 bottom-bar clearance
+inputs:
+  ui: { type: object }
+criteria:
+  - id: UI-12-BAR
+    description: A bottom bar uses the full bottom inset once, plus its defined normal padding.
+    checks:
+      - id: UI-12-BAR.1
+        description: Measure the bar edge, padding and control clearance with native and synthetic insets.
+        steps:
+          - for_each: $inputs.ui.bottom_bars
+            max: 128
+            as: bar
+            steps:
+              - uses: ui/emulate
+                with: { viewport: { width: $bar.width, height: $bar.height }, color_scheme: $bar.theme }
+              - uses: ui/navigate
+                with: { url: $bar.url }
+              - id: ready
+                uses: ui/assert-element
+                with: { locator: { css: $bar.ready }, expected: visible }
+              - id: native
+                uses: ui/measure-safe-area
+                with:
+                  samples:
+                    bar: { locator: { css: $bar.bar }, field: rect }
+                    padding: { locator: { css: $bar.bar }, field: padding_bottom }
+                    control: { locator: { css: $bar.control }, field: rect }
+              - id: synthetic
+                uses: ui/measure-safe-area
+                with:
+                  override: { scope: { css: $bar.inset_scope }, property: $bar.inset_property, px: $inputs.ui.synthetic_inset }
+                  samples:
+                    bar: { locator: { css: $bar.bar }, field: rect }
+                    padding: { locator: { css: $bar.bar }, field: padding_bottom }
+                    control: { locator: { css: $bar.control }, field: rect }
+        assertions:
+          - $steps.ready.outputs.satisfied == true
+          - $steps.native.outputs.native.supported == true
+          - $steps.native.outputs.native.bottom == $inputs.ui.native_inset
+          - $steps.synthetic.outputs.native.bottom == $steps.native.outputs.native.bottom
+          - $steps.synthetic.outputs.override.computed_px == $inputs.ui.synthetic_inset
+          - $runtime.within($steps.native.outputs.samples.bar.bottom_clearance, 0, 2)
+          - $runtime.within($steps.native.outputs.samples.padding.value, $inputs.ui.native_control_gap, 2)
+          - $runtime.within($steps.native.outputs.samples.control.bottom_clearance, $inputs.ui.native_control_gap, 2)
+          - $runtime.within($steps.synthetic.outputs.samples.bar.bottom_clearance, 0, 2)
+          - $runtime.within($steps.synthetic.outputs.samples.padding.value, $inputs.ui.synthetic_control_gap, 2)
+          - $runtime.within($steps.synthetic.outputs.samples.control.bottom_clearance, $inputs.ui.synthetic_control_gap, 2)
+      - id: UI-12-BAR.2
+        description: Measure rendered label clearance independently of the bar padding.
+        steps:
+          - for_each: $inputs.ui.bottom_bars
+            max: 128
+            as: bar
+            steps:
+              - uses: ui/emulate
+                with: { viewport: { width: $bar.width, height: $bar.height }, color_scheme: $bar.theme }
+              - uses: ui/navigate
+                with: { url: $bar.url }
+              - id: ready
+                uses: ui/assert-element
+                with: { locator: { css: $bar.ready }, expected: visible }
+              - id: native_label
+                uses: ui/measure-safe-area
+                with:
+                  samples:
+                    label: { locator: { css: $bar.label }, field: text_geometry }
+              - id: synthetic_label
+                uses: ui/measure-safe-area
+                with:
+                  override: { scope: { css: $bar.inset_scope }, property: $bar.inset_property, px: $inputs.ui.synthetic_inset }
+                  samples:
+                    label: { locator: { css: $bar.label }, field: text_geometry }
+        assertions:
+          - $steps.ready.outputs.satisfied == true
+          - $steps.native_label.outputs.samples.label.value.fully_visible == true
+          - $steps.synthetic_label.outputs.samples.label.value.fully_visible == true
+          - $runtime.within($steps.native_label.outputs.samples.label.bottom_clearance, $inputs.ui.native_content_gap, 2)
+          - $runtime.within($steps.synthetic_label.outputs.samples.label.bottom_clearance, $inputs.ui.synthetic_content_gap, 2)

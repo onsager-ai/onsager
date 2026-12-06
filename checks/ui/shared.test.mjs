@@ -439,3 +439,83 @@ test('released UI-25 VD accepts the filter lifecycle and refuses each regression
     await rm(work, { recursive: true });
   }
 });
+
+if (process.env.DUHEM_UI_CANDIDATE) {
+  test('candidate VDs distinguish rendered browser fixtures from independent defects', async (t) => {
+    const title = fixture('About');
+    const bar = bottomBar();
+    const barStyle = (css) => bar.replace('</style>', `${css}</style>`);
+    const surfaces = {
+      title,
+      'title-clipped': title.replace('</style>', '[data-ui-label] { display: block; width: 3px; overflow: hidden; white-space: nowrap }</style>'),
+      'title-unmarked': title.replace('data-ui-topbar-slot="title"', ''),
+      bar,
+      'bar-extra-padding': barStyle('nav { padding-bottom: calc(12px + var(--bottom-inset)) }'),
+      'bar-capped-inset': barStyle('nav { padding-bottom: calc(4px + min(14px, var(--bottom-inset))) }'),
+      'bar-control-gap': barStyle('.tabs { margin-bottom: 9px }'),
+      'bar-label-gap': barStyle('.tab { padding-bottom: 12px }'),
+      'bar-edge': barStyle('nav { bottom: 9px }'),
+      'tab-unlabeled': bar.replace(label('Home'), ''),
+      'tab-wrapped': barStyle('.tab [data-ui-label] { width: 0.8em; overflow-wrap: anywhere }'),
+      'tab-no-icon': bar.replace(glyph, ''),
+      'more-unnamed': bar.replace('aria-label="More"', ''),
+      'more-repeated': bar.replace('href="#settings"', 'href="#home"'),
+    };
+    const server = createServer((request, response) => {
+      const markup = surfaces[request.url.slice(1)];
+      response.writeHead(markup ? 200 : 404, { 'Content-Type': 'text/html' });
+      response.end(markup);
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const work = await mkdtemp(join(tmpdir(), 'ui-candidate-fixture-'));
+    const run = promisify(execFile);
+    try {
+      for (const engine of ['chromium', 'webkit']) {
+        const browser = ['--browser-engine', engine];
+        if (engine === 'webkit') browser.push('--browser-device', 'iPhone 13');
+        for (const [leaf, cases] of [
+          ['ui-25-title-geometry', ['title', 'title-clipped', 'title-unmarked']],
+          ['ui-12-bottom-bar', ['bar', 'bar-extra-padding', 'bar-capped-inset', 'bar-control-gap', 'bar-label-gap', 'bar-edge']],
+          ['ui-26-mobile-tabs', ['bar', 'tab-unlabeled', 'tab-wrapped', 'tab-no-icon', 'more-unnamed', 'more-repeated']],
+        ]) {
+          for (const name of cases) {
+            await t.test(`${engine} ${leaf} ${name}`, async () => {
+              const page = {
+                url: `http://127.0.0.1:${server.address().port}/${name}`,
+                ready: name.startsWith('title') ? 'main' : 'nav',
+                width: 390, height: 844, theme: 'light',
+              };
+              const ui = {
+                topbars: [page],
+                primary_tabs: [{ ...page, control: 'nav a[href="#home"]' }],
+                icon_family: set,
+                more_menus: [{
+                  ...page, name: 'More', bar: 'nav', panel: '#extra', destination: '#extra a:visible',
+                }],
+                secondary_href: name === 'more-repeated' ? '#home' : '#settings',
+                bottom_bars: [{
+                  ...page, bar: 'nav', control: 'nav a[href="#home"]', label: 'nav a[href="#home"] [data-ui-label]',
+                  inset_scope: ':root', inset_property: '--bottom-inset',
+                }],
+                native_inset: 0, native_control_gap: 4, native_content_gap: 8,
+                synthetic_inset: 34, synthetic_control_gap: 38, synthetic_content_gap: 42,
+              };
+              const input = join(work, 'inputs.json');
+              await writeFile(input, JSON.stringify({ ui }));
+              const result = await run(process.env.DUHEM_UI_CANDIDATE, [
+                'run', '--file', `duhem/${leaf}.vd.yml`, '--no-env-file', '--capture', 'off',
+                '--db', join(work, 'runs.db'), '--reporter', 'json', '--inputs', `@${input}`, ...browser,
+              ]).catch((error) => error);
+              const positive = name === 'title' || name === 'bar';
+              assert.equal(result.code ?? 0, positive ? 0 : 1, `${result.stderr} ${result.stdout}`);
+              assert.equal(JSON.parse(result.stdout).verdict, positive ? 'pass' : 'fail', result.stdout);
+            });
+          }
+        }
+      }
+    } finally {
+      server.close();
+      await rm(work, { recursive: true, force: true });
+    }
+  });
+}
