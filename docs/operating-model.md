@@ -1,8 +1,8 @@
 # Operating model
 
-**Owner-adopted operating model · 2026-12-06**
+**Proposed for owner review · 2026-12-05**
 
-The owner adopted the dependency-layer model on December 6, 2026 (“Adopt as drawn”; owner decision in `699c10d9`, relayed by Coase `3cbc4675:2453`). This document records the operating rules, maps ownership of data that currently overlaps, and tracks the current violations and their removal plans. Product, infrastructure, credential, and deployment changes remain outside the scope of this document.
+The owner's December 5 proposal sets five rules for how Onsager apps, agents, and people share state. This document turns those rules into checks, maps ownership of the data that currently overlaps, and proposes an order for removing duplicates. The owner reviews the proposal before implementation. Product, infrastructure, credential, and deployment changes are outside the scope of this review.
 
 ## 1. Operating principles
 
@@ -27,8 +27,10 @@ The owner adopted the dependency-layer model on December 6, 2026 (“Adopt as dr
 - **OM-10 — Keep usable content visible during an outage.** Show static content or the last good read with its age and a plain-language stale or offline message. If no prior read exists, explain which part is unavailable and how to retry. See [UI-05 and UI-09](ui-aesthetics-guidelines.md).\
   **Verification check** — In a Duhem browser journey, make the upstream read fail with and without cached data. Verify that the briefing and navigation still render, the decision panel says “Decision status unavailable”, and recovery restores live status.
 
-- **OM-11 — Read strictly downward through the four dependency layers.** From bottom to top: (1) Outside sources: T3, GitHub, Magpie, Alertmanager; (2) Facts: Semon, Duhem, Tolmap, Kirzner; (3) Control: Ostrom; (4) What people read: Hayek, the Ostrom UI and digest, budget alerts, and the AWB contact list. An app reads only the layer immediately below it through that layer’s owner API, live, and shows the data age. Reads never go upward and dependencies never form cycles. See OM-02, OM-06, and OM-07.\
-  **Verification check** — Trace each app read to the immediately lower layer’s documented owner API, confirm age is shown, and check the dependency graph for upward edges or cycles.
+### Dependency-layer rules (owner-adopted · 2026-12-06)
+
+- **OM-11 — Read strictly downward through the four dependency layers.** From bottom to top: (1) Outside sources: T3, GitHub, Magpie, Alertmanager; (2) Facts: Semon, Duhem, Tolmap, Kirzner; (3) Control: Ostrom; (4) What people read: Hayek, the Ostrom UI and digest, Budget alerts, and the AWB contact list. Apps read only from lower layers through the relevant owner API, live, and show the data age. For example, Layer 4 may read Layer 3 Ostrom or Layer 2 Semon APIs directly, such as budget alerts and digest cost data reading Semon. The rule is no upward reads and no cycles. See OM-02, OM-06, and OM-07.\
+  **Verification check** — Trace each app read to a lower layer’s documented owner API, confirm age is shown, and check the dependency graph for upward edges or cycles.
 - **OM-12 — No app reads another app’s tables or files.** Cross-app reads use the owner app’s documented API, never its database tables or local files. This reinforces OM-02.\
   **Verification check** — Review cross-app reads and verify each uses the owner’s documented API; confirm no consumer query or file read bypasses it.
 - **OM-13 — No timer copies between apps.** Scheduled batch and timer jobs do not copy state from one app into another. A cache is allowed only when short-lived and labeled with its data age. This refines OM-06 and OM-07.\
@@ -75,7 +77,9 @@ The counts below are Duhem's direct source implementations over its reconstructe
 
 ## 5. Dependency layers and current violations
 
-The owner adopted this model on 2026-12-06 (“Adopt as drawn”; owner decision in `699c10d9`, Coase `3cbc4675:2453`). Add every new cross-app connection to the approved connections list for Chief of Staff review; app layer changes require owner approval.
+**Owner-adopted · 2026-12-06**
+
+Add every new cross-app connection to the approved connections list for Chief of Staff review; app layer changes require owner approval.
 
 ### Dependency layers
 
@@ -90,10 +94,10 @@ The owner adopted this model on 2026-12-06 (“Adopt as drawn”; owner decision
 
 | Violation | Rule(s) | Owner | Plan |
 | --- | --- | --- | --- |
-| Spend rollup (`ostrom-spend-rollup.timer` / `ostrom-spend-rollup`) | OM-11, OM-13 | Deming · Fleet / Semon / Ostrom | Phase 2 pause brought forward (`3cbc4675:2441`); replace with Ostrom live reads of Semon `/api/analytics/spend` v2 (`semon#890`), then remove the timer, drop-in, and legacy alerts. |
+| Spend rollup (`ostrom-spend-rollup.timer` / `ostrom-spend-rollup`) | OM-11, OM-13 | Deming · Fleet / Semon / Ostrom | Phase 2 pause brought forward (owner decision, 2026-12-06); replace with Ostrom live reads of Semon `/api/analytics/spend` v2 (`semon#890`), then remove the timer, drop-in, and legacy alerts. |
 | Digest cost script (`digest_cost_readout.py`) | OM-11, OM-13 | Semon · Telemetry / Ostrom | Retire alongside the spend rollup once the Ostrom digest reads Semon’s live `/api/analytics/spend` v2 API with source age and coverage. |
 | Old Ostrom collectors (`owner-interactions` / historical telemetry collectors) | OM-11, OM-13 | Ostrom · Control Plane / Semon | Keep live wait supervision; retire historical telemetry overlap after Semon/Ostrom reconciliation confirms matching coverage and windows. |
-| Budget alerts on raw tables (`hosts/hp-code-2/budget-alerts`) | OM-11, OM-12 | Deming · Fleet / Semon | Migrate `budget-alerts` from direct `semon query sql` views/tables to Semon’s live `/api/analytics/spend` HTTP API once Phase 2 endpoints stabilize. |
+| Budget alerts | OM-11, OM-12 | Deming · Fleet / Semon | Migrate budget-alerts from direct semon query sql views/tables to Semon's live /api/analytics/spend v2 API (semon#891). |
 | Hayek status labels (`briefings/**/*.md`, `briefs/*.md`, `README.md`) | OM-11, OM-12 | Hayek · Research | Reconcile against Ostrom decisions, bind decision-bearing reports by `decision_id`, and render live Ostrom status + age (keeping editorial metadata only for non-decision reports). |
 | Kirzner import files (campaign manifests / standalone `campaign.md` runner) | OM-11, OM-12, OM-13 | Kirzner · Growth | Keep manifests as approved staging input only; read live schedule, holds, status, and receipts via Kirzner’s API and reconcile standalone runner receipts before retirement. |
 | Ostrom’s local styles (`src/platform/dashboard-v2.html`) | OM-15 | Ostrom · Control Plane | Vendor pinned `brand/tokens.css` with CI SHA-256 verification and migrate local dashboard styles to shared token roles. |
