@@ -29,9 +29,9 @@ The owner's December 5 proposal sets five rules for how Onsager apps, agents, an
 
 ### Dependency-layer rules (owner-adopted · 2026-12-06)
 
-- **OM-11 — Read strictly downward through the four dependency layers.** From bottom to top: (1) Outside sources: T3, GitHub, Magpie, Alertmanager; (2) Facts: Semon, Duhem, Tolmap, Kirzner; (3) Control: Ostrom; (4) What people read: Hayek, the Ostrom UI and digest, Budget alerts, and the AWB contact list. Apps read only from lower layers through the relevant owner API, live, and show the data age. If a source is slow or unavailable, follow OM-10: show the last value with its real observation time, or “unavailable”; never block and never return a 502. For example, Layer 4 may read Layer 3 Ostrom or Layer 2 Semon APIs directly, such as budget alerts and digest cost data reading Semon. Semon (Layer 2 · Facts) may not read the roster (Layer 3 · Control): Semon reports facts by workspace and thread, and Ostrom maps those to lanes. Duhem testing apps, Tolmap mapping repos, and Alertmanager probing services are read-only checks of any layer, not data dependencies; they are not upward reads or cycles. Their verdicts are facts that Ostrom reads. See OM-02, OM-06, and OM-07.\
+- **OM-11 — Read strictly downward through the four dependency layers.** From bottom to top: (1) Outside sources: T3, GitHub, Magpie, Alertmanager (including Prometheus); (2) Facts: Semon, Duhem, Tolmap, Kirzner; (3) Control: Ostrom; (4) What people read: Hayek, the Ostrom UI and digest, Budget alerts, and the AWB contact list. Apps read only from lower layers through the relevant owner API, live, and show the data age. If a source is slow or unavailable, follow OM-10: show the last value with its real observation time, or “unavailable”; never block and never return a 502. For example, Layer 4 may read Layer 3 Ostrom or Layer 2 Semon APIs directly, such as budget alerts and digest cost data reading Semon. Semon (Layer 2 · Facts) may not read the roster (Layer 3 · Control): Semon reports facts by workspace and thread, and Ostrom maps those to lanes. Semon may ingest raw Layer 1 telemetry to produce owned Layer 2 facts. Duhem testing apps, Tolmap mapping repos, and Alertmanager probing services are read-only checks of any layer, not data dependencies; they are not upward reads or cycles. Their verdicts are facts that Ostrom reads. See OM-02, OM-06, and OM-07.\
   **Verification check** — Trace each app data read to a lower layer’s documented owner API, confirm age is shown, and check the dependency graph for upward edges or cycles. Verify that monitoring and testing probes are treated as read-only checks whose verdicts Ostrom reads, not as app data dependencies. Check slow and unavailable source behavior against OM-10.
-- **OM-12 — No app reads another app’s tables or files.** Cross-app reads use the owner app’s documented API, never its database tables or local files. This reinforces OM-02.\
+- **OM-12 — No app reads another app’s tables or files.** Cross-app reads use the owner app’s documented API, never its database tables or local files. Raw Layer 1 store access is limited to Layer 2 ingest under OM-11. This reinforces OM-02.\
   **Verification check** — Review cross-app reads and verify each uses the owner’s documented API; confirm no consumer query or file read bypasses it.
 - **OM-13 — No timer copies between apps.** Scheduled batch and timer jobs do not copy state from one app into another. A cache is allowed only when short-lived and labeled with its data age. This refines OM-06 and OM-07.\
   **Verification check** — Inspect scheduled jobs for cross-app writes; for each cache, verify its expiry and displayed source age.
@@ -39,7 +39,7 @@ The owner's December 5 proposal sets five rules for how Onsager apps, agents, an
   **Verification check** — Trace each durable cross-app write to the owner API and verify its audit record identifies the verified caller.
 - **OM-15 — Onsager tokens are a pinned copy usable by any layer.** Shared design tokens from Onsager’s [`brand/tokens.css`](../brand/tokens.css) are vendored as a pinned, checksum-verified copy. Any layer may use that copy without creating a runtime upward dependency. This refines OM-07.\
   **Verification check** — Verify the vendored token file’s pinned revision and SHA-256 in CI, and confirm consumers do not fetch it at runtime.
-- **OM-16 — Govern new connections and layer changes.** Add every new cross-app connection to the approved connections list for Chief of Staff review. Changing an app’s layer assignment requires owner approval.\
+- **OM-16 — Govern new connections and layer changes.** Add every new cross-app connection to the [approved connections list](../approved-connections.json) for Chief of Staff review. Changing an app’s layer assignment requires owner approval.\
   **Verification check** — For each new connection, verify its entry and Chief of Staff review; for each layer change, verify the owner approval record.
 
 ## 2. System-of-record map
@@ -79,29 +79,37 @@ The counts below are Duhem's direct source implementations over its reconstructe
 
 **Owner-adopted · 2026-12-06**
 
-Add every new cross-app connection to the approved connections list for Chief of Staff review; app layer changes require owner approval. Verification tools such as Duhem testing apps, Tolmap mapping repos, and Alertmanager probing services are read-only checks of any layer, not data dependencies or upward reads; their verdicts are facts that Ostrom reads. Semon reports facts by workspace and thread, and Ostrom maps those to lanes; Semon (Layer 2 · Facts) does not read the Layer 3 control-plane roster.
+Add every new cross-app connection to the [approved connections list](../approved-connections.json) for Chief of Staff review; app layer changes require owner approval. Verification tools such as Duhem testing apps, Tolmap mapping repos, and Alertmanager probing services are read-only checks of any layer, not data dependencies or upward reads; their verdicts are facts that Ostrom reads. Semon reports facts by workspace and thread, and Ostrom maps those to lanes; Semon (Layer 2 · Facts) does not read the Layer 3 control-plane roster.
 
 ### Dependency layers
 
 | Layer | Contents |
 | --- | --- |
-| 1 · Outside sources | T3, GitHub, Magpie, Alertmanager |
+| 1 · Outside sources | T3, GitHub, Magpie, Alertmanager (including Prometheus) |
 | 2 · Facts | Semon, Duhem, Tolmap, Kirzner |
 | 3 · Control | Ostrom |
 | 4 · What people read | Hayek, the Ostrom UI and digest, budget alerts, the AWB contact list |
+
+See the [generated dependency diagram](approved-dependencies.md) and the [checker rollout](dependency-inventory.md#checking-an-app-checkout).
 
 ### Current violations
 
 | Violation | Rule(s) | Owner | Plan |
 | --- | --- | --- | --- |
-| Spend rollup (`ostrom-spend-rollup.timer` / `ostrom-spend-rollup`) | OM-11, OM-13 | Deming · Fleet / Semon / Ostrom | Phase 2 pause brought forward (owner decision, 2026-12-06); replace with Ostrom live reads of Semon `/api/analytics/spend` v2 (`semon#890`), then remove the timer, drop-in, and legacy alerts. |
-| Digest cost script (`digest_cost_readout.py`) | OM-11, OM-13 | Semon · Telemetry / Ostrom | Retire alongside the spend rollup once the Ostrom digest reads Semon’s live `/api/analytics/spend` v2 API with source age and coverage. |
-| Old Ostrom collectors (`owner-interactions` / historical telemetry collectors) | OM-11, OM-13 | Ostrom · Control Plane / Semon | Keep live wait supervision; retire historical telemetry overlap after Semon/Ostrom reconciliation confirms matching coverage and windows. |
+| Scheduled Semon analytics sync and checkpoints | OM-11, OM-13 | Ostrom · Control Plane | Replace durable scheduled snapshots with request-time Semon API reads. |
+| Scheduled Kirzner adoption snapshots | OM-11, OM-13 | Ostrom · Control Plane | Read Kirzner’s monitoring API at request time. |
+| Semon warehouse SQL and spend observer | OM-11, OM-12, OM-13 | Ostrom · Control Plane | Migrate to Semon spend v2 at request time and retire copied spend snapshots. |
+| Semon pricing pilot import | OM-11, OM-12, OM-13 | Ostrom · Control Plane | Retire the scheduled import of Semon pricing reports. |
+| Spend rollup (`ostrom-spend-rollup.timer` / `ostrom-spend-rollup`) | OM-11, OM-12, OM-13 | Deming · Fleet / Semon / Ostrom | Phase 2 pause brought forward (owner decision, 2026-12-06); replace with Ostrom live reads of Semon `/api/analytics/spend` v2 (`semon#890`), then remove the timer, drop-in, and legacy alerts. |
+| Digest cost script (`digest_cost_readout.py`) | OM-11, OM-12, OM-13 | Semon · Telemetry / Ostrom | Retire alongside the spend rollup once the Ostrom digest reads Semon’s live `/api/analytics/spend` v2 API with source age and coverage. |
+| Old Ostrom collectors (`owner-interactions` / historical telemetry collectors, including T3 SQLite reads) | OM-11, OM-12, OM-13 | Ostrom · Control Plane / Semon | Keep live wait supervision; retire historical telemetry overlap after Semon/Ostrom reconciliation confirms matching coverage and windows. |
 | Budget alerts | OM-11, OM-12 | Deming · Fleet / Semon | Migrate budget-alerts from direct semon query sql views/tables to Semon's live /api/analytics/spend v2 API (semon#891). |
 | Hayek status labels (`briefings/**/*.md`, `briefs/*.md`, `README.md`) | OM-11, OM-12 | Hayek · Research | Reconcile against Ostrom decisions, bind decision-bearing reports by `decision_id`, and render live Ostrom status + age (keeping editorial metadata only for non-decision reports). |
 | Kirzner import files (campaign manifests / standalone `campaign.md` runner) | OM-11, OM-12, OM-13 | Kirzner · Growth | Keep manifests as approved staging input only; read live schedule, holds, status, and receipts via Kirzner’s API and reconcile standalone runner receipts before retirement. |
 | Ostrom’s local styles (`src/platform/dashboard-v2.html`) | OM-15 | Ostrom · Control Plane | Vendor pinned `brand/tokens.css` with CI SHA-256 verification and migrate local dashboard styles to shared token roles. |
-| Semon v2 lane attribution (`peers.md` and workspace lane split) | OM-11, OM-12 | Semon · Telemetry / Ostrom · Control Plane | Stop reading `peers.md` or the control-plane roster from Semon; report Semon facts by workspace and thread and map them to lanes in Ostrom. |
+| Lane attribution in Semon and budget alerts (`peers.md` readers) | OM-11, OM-12 | Semon · Telemetry / Ostrom · Control Plane / Deming · Fleet | Move both consumers off direct roster-file reads. Report Semon facts by workspace and thread and resolve lanes through Ostrom. |
+| Semon reads Agent Workbench pilot events | OM-12 | Semon · Telemetry | Retiring, pilot stopped 2026-12-06. |
+| Semon uses Agent Workbench worker configuration as a Chief routing fallback | OM-12 | Semon · Telemetry | Remove the fallback under the roster rule. |
 
 [duhem-audit]: https://github.com/onsager-ai/duhem/blob/8e30bb24c7e9b901910fb029e876807dc0685aee/docs/audits/2026-12-05-interface-parity.md#scope-and-scoring
 [hayek-audit]: https://github.com/onsager-ai/duhem/blob/8e30bb24c7e9b901910fb029e876807dc0685aee/docs/audits/2026-12-05-interface-parity.md#hayek-1

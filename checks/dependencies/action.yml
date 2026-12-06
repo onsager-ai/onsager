@@ -1,0 +1,34 @@
+name: Check application dependencies
+description: Report source-backed connections against the Onsager operating model
+inputs:
+  consumer:
+    description: Consumer name in approved-connections.json
+    required: true
+  checkout:
+    description: Path to the app checkout
+    default: "."
+  scope:
+    description: Git path within the app checkout
+    default: "."
+  enforce:
+    description: Space-separated retirement IDs that fail the check when found
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Check connections
+      shell: bash
+      env:
+        CHECKER: ${{ github.action_path }}/check.py
+        APP_CHECKOUT: ${{ inputs.checkout }}
+        APP_CONSUMER: ${{ inputs.consumer }}
+        APP_SCOPE: ${{ inputs.scope }}
+        APP_RETIREMENTS: ${{ inputs.enforce }}
+      run: |
+        read -r -a retirements <<< "$APP_RETIREMENTS"
+        enforce=()
+        for retirement in "${retirements[@]}"; do
+          enforce+=(--enforce "$retirement")
+        done
+        python3 "$CHECKER" check --checkout "$APP_CHECKOUT" \
+          --consumer "$APP_CONSUMER" --scope "$APP_SCOPE" "${enforce[@]}"
