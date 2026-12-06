@@ -1,0 +1,49 @@
+name: Dependency checker
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  regressions:
+    name: Checker regressions and diagram
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s checks/dependencies
+      - run: python3 checks/dependencies/check.py diagram --check
+
+  public-baseline:
+    name: Public Ostrom checkout report
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: onsager-ai/ostrom
+          ref: 2db6f8cd941b41cea0cab9652219a664928e43d4
+          path: public-ostrom
+          persist-credentials: false
+      - uses: ./checks/dependencies
+        with:
+          consumer: Ostrom
+          checkout: public-ostrom
+      - name: Verify pinned public evidence and retirement behavior
+        shell: bash
+        run: |
+          report="$(mktemp)"
+          python3 checks/dependencies/check.py check --checkout public-ostrom --consumer Ostrom > "$report"
+          for retirement in semon-sync semon-sql spend-observer pricing-pilot kirzner-adoption t3-collector; do
+            grep -F "VIOLATION [$retirement]" "$report"
+          done
+          status=0
+          python3 checks/dependencies/check.py check --checkout public-ostrom --consumer Ostrom \
+            --enforce kirzner-adoption > "$report" || status=$?
+          test "$status" -eq 1

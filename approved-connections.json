@@ -1,0 +1,27 @@
+{
+  "layers": {
+    "1": ["T3", "GitHub", "Magpie", "Alertmanager"],
+    "2": ["Semon", "Duhem", "Tolmap", "Kirzner"],
+    "3": ["Ostrom"],
+    "4": ["Hayek", "Ostrom UI and digest", "budget-alerts", "AWB contact list"]
+  },
+  "connections": [
+    {"consumer": "Ostrom", "owner": "Semon", "operation": "read", "mechanism": "http", "target": "spend v2"},
+    {"consumer": "budget-alerts", "owner": "Semon", "operation": "read", "mechanism": "http", "target": "spend v2"},
+    {"consumer": "Hayek", "owner": "Ostrom", "operation": "read", "mechanism": "http", "target": "decisions"},
+    {"consumer": "Hayek", "owner": "Ostrom", "operation": "write", "mechanism": "owner-verified http", "target": "decisions"},
+    {"consumer": "Hayek", "owner": "Ostrom", "operation": "read", "mechanism": "http", "target": "deep requests", "condition": "live owner bridge"},
+    {"consumer": "Hayek", "owner": "Ostrom", "operation": "write", "mechanism": "http", "target": "deep requests", "condition": "live owner bridge"},
+    {"consumer": "Ostrom", "owner": "Kirzner", "operation": "read", "mechanism": "http", "target": "monitoring summary"},
+    {"consumer": "Ostrom", "owner": "Duhem", "operation": "read", "mechanism": "http", "target": "verdicts"},
+    {"consumer": "Ostrom", "owner": "T3", "operation": "read", "mechanism": "mcp", "target": "live supervision"},
+    {"consumer": "Ostrom", "owner": "GitHub", "operation": "read", "mechanism": "http", "target": "repository monitoring"},
+    {"consumer": "Ostrom", "owner": "GitHub", "operation": "read", "mechanism": "owner cli", "target": "repository monitoring"},
+    {"consumer": "Ostrom", "owner": "Alertmanager", "operation": "read", "mechanism": "http", "target": "alerts"},
+    {"consumer": "Ostrom", "owner": "Alertmanager", "operation": "read", "mechanism": "http", "target": "Prometheus metrics"},
+    {"consumer": "Semon", "owner": "T3", "operation": "read", "mechanism": "raw ingest", "target": "telemetry"},
+    {"consumer": "Semon", "owner": "GitHub", "operation": "read", "mechanism": "http", "target": "repository monitoring"},
+    {"consumer": "Semon", "owner": "GitHub", "operation": "read", "mechanism": "owner cli", "target": "repository monitoring"},
+    {"consumer": "Semon", "owner": "Magpie", "operation": "read", "mechanism": "http", "target": "billing and quotas"}
+  ]
+}
