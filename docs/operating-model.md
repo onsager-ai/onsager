@@ -1,8 +1,8 @@
 # Operating model
 
-**Proposed for owner review · 2026-12-05**
+**Owner-adopted operating model · 2026-12-06**
 
-The owner's December 5 proposal sets five rules for how Onsager apps, agents, and people share state. This document turns those rules into checks, maps ownership of the data that currently overlaps, and proposes an order for removing duplicates. The owner reviews the proposal before implementation. Product, infrastructure, credential, and deployment changes are outside the scope of this review.
+The owner adopted the dependency-layer model on December 6, 2026 (“Adopt as drawn”; owner decision in `699c10d9`, relayed by Coase `3cbc4675:2453`). This document records the operating rules, maps ownership of data that currently overlaps, and tracks the current violations and their removal plans. Product, infrastructure, credential, and deployment changes remain outside the scope of this document.
 
 ## 1. Operating principles
 
@@ -26,6 +26,19 @@ The owner's December 5 proposal sets five rules for how Onsager apps, agents, an
   **Verification check** — Verify that a routine progress update becomes readable without sending a message. Trigger an actionable exception and trace the approved route to the intended recipient and source record.
 - **OM-10 — Keep usable content visible during an outage.** Show static content or the last good read with its age and a plain-language stale or offline message. If no prior read exists, explain which part is unavailable and how to retry. See [UI-05 and UI-09](ui-aesthetics-guidelines.md).\
   **Verification check** — In a Duhem browser journey, make the upstream read fail with and without cached data. Verify that the briefing and navigation still render, the decision panel says “Decision status unavailable”, and recovery restores live status.
+
+- **OM-11 — Read strictly downward through the four dependency layers.** From bottom to top: (1) Outside sources: T3, GitHub, Magpie, Alertmanager; (2) Facts: Semon, Duhem, Tolmap, Kirzner; (3) Control: Ostrom; (4) What people read: Hayek, the Ostrom UI and digest, budget alerts, and the AWB contact list. An app reads only the layer immediately below it through that layer’s owner API, live, and shows the data age. Reads never go upward and dependencies never form cycles. See OM-02, OM-06, and OM-07.\
+  **Verification check** — Trace each app read to the immediately lower layer’s documented owner API, confirm age is shown, and check the dependency graph for upward edges or cycles.
+- **OM-12 — No app reads another app’s tables or files.** Cross-app reads use the owner app’s documented API, never its database tables or local files. This reinforces OM-02.\
+  **Verification check** — Review cross-app reads and verify each uses the owner’s documented API; confirm no consumer query or file read bypasses it.
+- **OM-13 — No timer copies between apps.** Scheduled batch and timer jobs do not copy state from one app into another. A cache is allowed only when short-lived and labeled with its data age. This refines OM-06 and OM-07.\
+  **Verification check** — Inspect scheduled jobs for cross-app writes; for each cache, verify its expiry and displayed source age.
+- **OM-14 — Writes go into the owner app through its API.** Durable changes go directly to the owning app through its documented API under verified caller identity. See OM-02 and OM-08.\
+  **Verification check** — Trace each durable cross-app write to the owner API and verify its audit record identifies the verified caller.
+- **OM-15 — Onsager tokens are a pinned copy usable by any layer.** Shared design tokens from Onsager’s [`brand/tokens.css`](../brand/tokens.css) are vendored as a pinned, checksum-verified copy. Any layer may use that copy without creating a runtime upward dependency. This refines OM-07.\
+  **Verification check** — Verify the vendored token file’s pinned revision and SHA-256 in CI, and confirm consumers do not fetch it at runtime.
+- **OM-16 — Govern new connections and layer changes.** Add every new cross-app connection to the approved connections list for Chief of Staff review. Changing an app’s layer assignment requires owner approval.\
+  **Verification check** — For each new connection, verify its entry and Chief of Staff review; for each layer change, verify the owner approval record.
 
 ## 2. System-of-record map
 
@@ -59,6 +72,31 @@ The counts below are Duhem's direct source implementations over its reconstructe
 1. **Hayek's manual briefing and brief decision labels.** Thirty documents carried a pending-class label in the December 5 inventory, and the audited owner bundle had zero live decision bindings. A stale label can ask the owner to revisit a settled decision or hide a real follow-up. Reconcile each record and then render its current Ostrom state. [Hayek audit][hayek-audit]
 2. **Hand-maintained routing in `peers.md` and agent memory.** Stale aliases can send a blocker to a parked thread while the responsible lane gets no message. Reconcile the live roster first, then make the registry the routing source and regenerate any local view that consumers still need.
 3. **Parallel Semon and Ostrom telemetry paths.** The November 30 inventory found different event definitions and coverage for apparently comparable counts. The December 4 review found that a scheduled import could leave the dashboard on its last result after repeated failures. Read Semon directly, show age and coverage, and retire each duplicate after the existing reconciliation confirms comparable inputs.
+
+## 5. Dependency layers and current violations
+
+The owner adopted this model on 2026-12-06 (“Adopt as drawn”; owner decision in `699c10d9`, Coase `3cbc4675:2453`). Add every new cross-app connection to the approved connections list for Chief of Staff review; app layer changes require owner approval.
+
+### Dependency layers
+
+| Layer | Contents |
+| --- | --- |
+| 1 · Outside sources | T3, GitHub, Magpie, Alertmanager |
+| 2 · Facts | Semon, Duhem, Tolmap, Kirzner |
+| 3 · Control | Ostrom |
+| 4 · What people read | Hayek, the Ostrom UI and digest, budget alerts, the AWB contact list |
+
+### Current violations
+
+| Violation | Rule(s) | Owner | Plan |
+| --- | --- | --- | --- |
+| Spend rollup (`ostrom-spend-rollup.timer` / `ostrom-spend-rollup`) | OM-11, OM-13 | Deming · Fleet / Semon / Ostrom | Phase 2 pause brought forward (`3cbc4675:2441`); replace with Ostrom live reads of Semon `/api/analytics/spend` v2 (`semon#890`), then remove the timer, drop-in, and legacy alerts. |
+| Digest cost script (`digest_cost_readout.py`) | OM-11, OM-13 | Semon · Telemetry / Ostrom | Retire alongside the spend rollup once the Ostrom digest reads Semon’s live `/api/analytics/spend` v2 API with source age and coverage. |
+| Old Ostrom collectors (`owner-interactions` / historical telemetry collectors) | OM-11, OM-13 | Ostrom · Control Plane / Semon | Keep live wait supervision; retire historical telemetry overlap after Semon/Ostrom reconciliation confirms matching coverage and windows. |
+| Budget alerts on raw tables (`hosts/hp-code-2/budget-alerts`) | OM-11, OM-12 | Deming · Fleet / Semon | Migrate `budget-alerts` from direct `semon query sql` views/tables to Semon’s live `/api/analytics/spend` HTTP API once Phase 2 endpoints stabilize. |
+| Hayek status labels (`briefings/**/*.md`, `briefs/*.md`, `README.md`) | OM-11, OM-12 | Hayek · Research | Reconcile against Ostrom decisions, bind decision-bearing reports by `decision_id`, and render live Ostrom status + age (keeping editorial metadata only for non-decision reports). |
+| Kirzner import files (campaign manifests / standalone `campaign.md` runner) | OM-11, OM-12, OM-13 | Kirzner · Growth | Keep manifests as approved staging input only; read live schedule, holds, status, and receipts via Kirzner’s API and reconcile standalone runner receipts before retirement. |
+| Ostrom’s local styles (`src/platform/dashboard-v2.html`) | OM-15 | Ostrom · Control Plane | Vendor pinned `brand/tokens.css` with CI SHA-256 verification and migrate local dashboard styles to shared token roles. |
 
 [duhem-audit]: https://github.com/onsager-ai/duhem/blob/8e30bb24c7e9b901910fb029e876807dc0685aee/docs/audits/2026-12-05-interface-parity.md#scope-and-scoring
 [hayek-audit]: https://github.com/onsager-ai/duhem/blob/8e30bb24c7e9b901910fb029e876807dc0685aee/docs/audits/2026-12-05-interface-parity.md#hayek-1
