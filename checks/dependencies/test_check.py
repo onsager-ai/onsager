@@ -5,7 +5,7 @@ import sys
 import tempfile
 import unittest
 
-from check import Edge, ROOT, Source, assess, scan
+from check import Edge, ROOT, Source, assess, scan, validate_connections
 
 
 def scan_text(consumer, files):
@@ -13,6 +13,29 @@ def scan_text(consumer, files):
 
 
 class Dependencies(unittest.TestCase):
+    def test_om13_exception_metadata_validation(self):
+        base = {"consumer": "budget-alerts", "owner": "Semon", "operation": "read",
+                "mechanism": "sql", "target": "spend v2"}
+        valid = {**base, "exception": "OM-13",
+                 "migration_plan": "https://github.com/onsager-ai/semon/issues/891",
+                 "target_date": "2027-01-31"}
+        validate_connections({"connections": [valid]})
+        for change in (
+            {"exception": "OM-13"},
+            {"migration_plan": valid["migration_plan"], "target_date": valid["target_date"]},
+            {"exception": "OM-12", "migration_plan": valid["migration_plan"],
+             "target_date": valid["target_date"]},
+            {"exception": "OM-13", "migration_plan": "https://github.com/other/repo",
+             "target_date": valid["target_date"]},
+            {"exception": "OM-13", "migration_plan": valid["migration_plan"],
+             "target_date": "2027-02-30"},
+            {"exception": "OM-13", "migration_plan": valid["migration_plan"],
+             "target_date": "2027-1-1"},
+        ):
+            row = {**base, **change}
+            with self.subTest(row=row), self.assertRaises(ValueError):
+                validate_connections({"connections": [row]})
+
     def test_http_and_store_evidence_requires_execution(self):
         source = '''
 // fetch("https://api.github.com/repos/acme/example")

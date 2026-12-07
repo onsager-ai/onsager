@@ -3,10 +3,12 @@
 
 import argparse
 from dataclasses import dataclass
+from datetime import date
 import json
 from pathlib import Path
 import re
 import subprocess
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 FIELDS = ("consumer", "owner", "operation", "mechanism", "target")
@@ -402,6 +404,33 @@ def diagram(data):
     return "\n".join([*lines, "```", ""])
 
 
+def validate_connections(data):
+    """Validate OM-13 migration metadata in the approved connections list."""
+    for index, row in enumerate(data["connections"], start=1):
+        has_exception = "exception" in row
+        has_migration_plan = "migration_plan" in row
+        has_target_date = "target_date" in row
+        if not has_exception:
+            if has_migration_plan or has_target_date:
+                raise ValueError(f"connection {index}: migration_plan and target_date require exception")
+            continue
+        if row["exception"] != "OM-13":
+            raise ValueError(f"connection {index}: exception must be OM-13")
+        if not has_migration_plan or not has_target_date:
+            raise ValueError(f"connection {index}: OM-13 requires migration_plan and target_date")
+        plan = row["migration_plan"]
+        parsed = urlsplit(plan) if isinstance(plan, str) else None
+        if (parsed is None or parsed.scheme != "https" or parsed.netloc != "github.com"
+                or not re.fullmatch(r"/onsager-ai/[A-Za-z0-9_.-]+(?:/.*)?", parsed.path)):
+            raise ValueError(f"connection {index}: migration_plan must be an https://github.com/onsager-ai/ URL")
+        target_date = row["target_date"]
+        try:
+            if not isinstance(target_date, str) or date.fromisoformat(target_date).isoformat() != target_date:
+                raise ValueError
+        except ValueError:
+            raise ValueError(f"connection {index}: target_date must be YYYY-MM-DD") from None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -415,6 +444,10 @@ def main():
     args = parser.parse_args()
 
     data = json.loads((ROOT / "approved-connections.json").read_text())
+    try:
+        validate_connections(data)
+    except ValueError as error:
+        parser.exit(1, f"approved-connections.json: {error}\n")
     layers = {app: int(level) for level, apps in data["layers"].items() for app in apps}
     if args.command == "diagram":
         generated = ROOT / "docs/approved-dependencies.md"
