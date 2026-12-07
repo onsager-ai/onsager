@@ -34,7 +34,7 @@ The [approved connections](../approved-connections.json) list the reviewed targe
 paths by consumer, owner, operation, mechanism, and purpose. The target reads are
 request-time reads, with the documented outside-source monitoring and ingest
 paths. The Hayek deep-request entries remain conditional on a live owner bridge.
-OM-13 exceptions use `exception: "OM-13"`, a public Onsager GitHub `migration_plan` URL, and a `target_date` in `YYYY-MM-DD` format; see [OM-13](operating-model.md#om-13--no-timer-copies-between-apps).
+OM-13 exceptions use `exception: "OM-13"`, a public Onsager GitHub `migration_plan` URL, and a `target_date` in `YYYY-MM-DD` format; after that date they are reported as `overdue` without failing CI; see [OM-13](operating-model.md#om-13--no-timer-copies-between-apps).
 The [layer diagram](approved-dependencies.md) is generated from this list.
 
 Run the checker against an app's Git checkout with Python 3.10 or newer. For a
