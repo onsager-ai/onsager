@@ -373,6 +373,9 @@ def assess(edge, policy, layers):
     if edge.mechanism.startswith("scheduled "):
         rules.append("OM-13")
     key = tuple(getattr(edge, field) for field in FIELDS)
+    entry = policy.get(key)
+    if isinstance(entry, dict) and entry.get("exception") == "OM-13":
+        return "exception", []
     if edge.operation == "write" and edge.mechanism != "owner-verified http" and not policy.get(key):
         rules.append("OM-14")
     if key not in policy:
@@ -400,6 +403,8 @@ def diagram(data):
     for edge in data["connections"]:
         style = "-.->" if edge.get("condition") else "-->"
         label = f'{edge["operation"]} {edge["target"]} ({edge["mechanism"]})'
+        if edge.get("exception") == "OM-13":
+            label += f' (OM-13 exception, target {edge["target_date"]})'
         lines.append(f'    {nodes[edge["consumer"]]} {style}|"{label}"| {nodes[edge["owner"]]}')
     return "\n".join([*lines, "```", ""])
 
@@ -465,6 +470,8 @@ def main():
         parser.error("consumer must be an app listed in approved-connections.json")
     checkout = args.checkout.resolve()
     policy = {tuple(row[field] for field in FIELDS): row.get("condition") for row in data["connections"]}
+    policy.update({tuple(row[field] for field in FIELDS): row for row in data["connections"]
+                   if row.get("exception")})
     files, limited = {}, []
     for source, warning in sources(checkout, args.scope):
         files[source.path] = source

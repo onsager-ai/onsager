@@ -123,12 +123,20 @@ python3 digest_cost_readout.py | ssh example "ostrom spend record-digest-cost --
     def test_allowlist_and_layer_bounds(self):
         data = json.loads((ROOT / "approved-connections.json").read_text())
         fields = ("consumer", "owner", "operation", "mechanism", "target")
-        policy = {tuple(row[field] for field in fields): row.get("condition") for row in data["connections"]}
+        policy = {tuple(row[field] for field in fields): row.get("condition")
+                  for row in data["connections"]}
+        policy.update({tuple(row[field] for field in fields): row for row in data["connections"]
+                       if row.get("exception")})
         layers = {app: int(level) for level, apps in data["layers"].items() for app in apps}
-        for key, condition in policy.items():
+        for key, entry in policy.items():
             with self.subTest(key=key):
                 self.assertEqual(assess(Edge(*key, ()), policy, layers),
-                                 ("conditional" if condition else "approved", []))
+                                 ("exception" if isinstance(entry, dict) else
+                                  "conditional" if entry else "approved", []))
+        self.assertEqual(assess(
+            Edge("budget-alerts", "Semon", "read", "sql", "spend v2", ()),
+            {**policy, ("budget-alerts", "Semon", "read", "sql", "spend v2"): None}, layers
+        ), ("violation", ["OM-12"]))
         self.assertEqual(assess(
             Edge("Ostrom", "Semon", "read", "scheduled http copy", "spend v2", ()), policy, layers
         ), ("violation", ["OM-13", "OM-16"]))

@@ -29,7 +29,7 @@ flowchart TD
     end
     n8 -->|"read spend v2 (http)"| n4
     n11 -->|"read spend v2 (http)"| n4
-    n11 -->|"read spend and context fact tables (sql)"| n4
+    n11 -->|"read spend and context fact tables (sql) (OM-13 exception, target 2026-12-15)"| n4
     n9 -->|"read decisions (http)"| n8
     n9 -->|"write decisions (owner-verified http)"| n8
     n9 -.->|"read deep requests (http)"| n8
