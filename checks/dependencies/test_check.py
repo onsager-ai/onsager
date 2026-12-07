@@ -5,7 +5,7 @@ import sys
 import tempfile
 import unittest
 
-from check import Edge, ROOT, Source, assess, scan
+from check import Edge, ROOT, Source, assess, scan, validate_connections
 
 
 def scan_text(consumer, files):
@@ -13,6 +13,31 @@ def scan_text(consumer, files):
 
 
 class Dependencies(unittest.TestCase):
+    def test_om13_exception_metadata_validation(self):
+        base = {"consumer": "budget-alerts", "owner": "Semon", "operation": "read",
+                "mechanism": "sql", "target": "spend v2"}
+        valid = {**base, "exception": "OM-13",
+                 "migration_plan": "https://github.com/onsager-ai/semon/issues/891",
+                 "target_date": "2027-01-31"}
+        validate_connections({"connections": [valid]})
+        with self.assertRaisesRegex(ValueError, "sql mechanism requires OM-13 exception"):
+            validate_connections({"connections": [base]})
+        for change in (
+            {"exception": "OM-13"},
+            {"migration_plan": valid["migration_plan"], "target_date": valid["target_date"]},
+            {"exception": "OM-12", "migration_plan": valid["migration_plan"],
+             "target_date": valid["target_date"]},
+            {"exception": "OM-13", "migration_plan": "https://github.com/other/repo",
+             "target_date": valid["target_date"]},
+            {"exception": "OM-13", "migration_plan": valid["migration_plan"],
+             "target_date": "2027-02-30"},
+            {"exception": "OM-13", "migration_plan": valid["migration_plan"],
+             "target_date": "2027-1-1"},
+        ):
+            row = {**base, **change}
+            with self.subTest(row=row), self.assertRaises(ValueError):
+                validate_connections({"connections": [row]})
+
     def test_http_and_store_evidence_requires_execution(self):
         source = '''
 // fetch("https://api.github.com/repos/acme/example")
@@ -98,12 +123,20 @@ python3 digest_cost_readout.py | ssh example "ostrom spend record-digest-cost --
     def test_allowlist_and_layer_bounds(self):
         data = json.loads((ROOT / "approved-connections.json").read_text())
         fields = ("consumer", "owner", "operation", "mechanism", "target")
-        policy = {tuple(row[field] for field in fields): row.get("condition") for row in data["connections"]}
+        policy = {tuple(row[field] for field in fields): row.get("condition")
+                  for row in data["connections"]}
+        policy.update({tuple(row[field] for field in fields): row for row in data["connections"]
+                       if row.get("exception")})
         layers = {app: int(level) for level, apps in data["layers"].items() for app in apps}
-        for key, condition in policy.items():
+        for key, entry in policy.items():
             with self.subTest(key=key):
                 self.assertEqual(assess(Edge(*key, ()), policy, layers),
-                                 ("conditional" if condition else "approved", []))
+                                 ("exception" if isinstance(entry, dict) else
+                                  "conditional" if entry else "approved", []))
+        self.assertEqual(assess(
+            Edge("budget-alerts", "Semon", "read", "sql", "spend v2", ()),
+            {**policy, ("budget-alerts", "Semon", "read", "sql", "spend v2"): None}, layers
+        ), ("violation", ["OM-12"]))
         self.assertEqual(assess(
             Edge("Ostrom", "Semon", "read", "scheduled http copy", "spend v2", ()), policy, layers
         ), ("violation", ["OM-13", "OM-16"]))

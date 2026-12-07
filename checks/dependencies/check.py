@@ -3,10 +3,12 @@
 
 import argparse
 from dataclasses import dataclass
+from datetime import date
 import json
 from pathlib import Path
 import re
 import subprocess
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 FIELDS = ("consumer", "owner", "operation", "mechanism", "target")
@@ -371,6 +373,9 @@ def assess(edge, policy, layers):
     if edge.mechanism.startswith("scheduled "):
         rules.append("OM-13")
     key = tuple(getattr(edge, field) for field in FIELDS)
+    entry = policy.get(key)
+    if isinstance(entry, dict) and entry.get("exception") == "OM-13":
+        return "exception", []
     if edge.operation == "write" and edge.mechanism != "owner-verified http" and not policy.get(key):
         rules.append("OM-14")
     if key not in policy:
@@ -398,8 +403,39 @@ def diagram(data):
     for edge in data["connections"]:
         style = "-.->" if edge.get("condition") else "-->"
         label = f'{edge["operation"]} {edge["target"]} ({edge["mechanism"]})'
+        if edge.get("exception") == "OM-13":
+            label += f' (OM-13 exception, target {edge["target_date"]})'
         lines.append(f'    {nodes[edge["consumer"]]} {style}|"{label}"| {nodes[edge["owner"]]}')
     return "\n".join([*lines, "```", ""])
+
+
+def validate_connections(data):
+    """Validate OM-13 migration metadata in the approved connections list."""
+    for index, row in enumerate(data["connections"], start=1):
+        has_exception = "exception" in row
+        has_migration_plan = "migration_plan" in row
+        has_target_date = "target_date" in row
+        if not has_exception:
+            if has_migration_plan or has_target_date:
+                raise ValueError(f"connection {index}: migration_plan and target_date require exception")
+            if row.get("mechanism") == "sql":
+                raise ValueError(f"connection {index}: sql mechanism requires OM-13 exception")
+            continue
+        if row["exception"] != "OM-13":
+            raise ValueError(f"connection {index}: exception must be OM-13")
+        if not has_migration_plan or not has_target_date:
+            raise ValueError(f"connection {index}: OM-13 requires migration_plan and target_date")
+        plan = row["migration_plan"]
+        parsed = urlsplit(plan) if isinstance(plan, str) else None
+        if (parsed is None or parsed.scheme != "https" or parsed.netloc != "github.com"
+                or not re.fullmatch(r"/onsager-ai/[A-Za-z0-9_.-]+(?:/.*)?", parsed.path)):
+            raise ValueError(f"connection {index}: migration_plan must be an https://github.com/onsager-ai/ URL")
+        target_date = row["target_date"]
+        try:
+            if not isinstance(target_date, str) or date.fromisoformat(target_date).isoformat() != target_date:
+                raise ValueError
+        except ValueError:
+            raise ValueError(f"connection {index}: target_date must be YYYY-MM-DD") from None
 
 
 def main():
@@ -415,6 +451,10 @@ def main():
     args = parser.parse_args()
 
     data = json.loads((ROOT / "approved-connections.json").read_text())
+    try:
+        validate_connections(data)
+    except ValueError as error:
+        parser.exit(1, f"approved-connections.json: {error}\n")
     layers = {app: int(level) for level, apps in data["layers"].items() for app in apps}
     if args.command == "diagram":
         generated = ROOT / "docs/approved-dependencies.md"
@@ -430,6 +470,8 @@ def main():
         parser.error("consumer must be an app listed in approved-connections.json")
     checkout = args.checkout.resolve()
     policy = {tuple(row[field] for field in FIELDS): row.get("condition") for row in data["connections"]}
+    policy.update({tuple(row[field] for field in FIELDS): row for row in data["connections"]
+                   if row.get("exception")})
     files, limited = {}, []
     for source, warning in sources(checkout, args.scope):
         files[source.path] = source
