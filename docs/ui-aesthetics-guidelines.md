@@ -52,7 +52,7 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
   **Why** — People can tell that a tap registered without tapping again or relying on motion.
 - **UI-15 — Restore scroll on Back.** When Back returns from a drilled detail, restore the parent page's previous scroll offset.\
   **Why** — People can resume reading a long list on their phone without finding their place again.
-- **UI-16 — Minimum touch targets and spacing.** Give every tap target an interactive area of at least `44 × 44 px` and leave a clear gap between neighboring hit areas.\
+- **UI-16 — Minimum touch targets and spacing.** Give standalone controls an effective clickable area of at least `44 × 44 CSS px`, with a clear gap between neighboring hit areas. This includes buttons, navigation and table-of-contents links, list items whose only content is a link, and icon controls including heading permalinks. Links within a sentence or block of running text are exempt from the size requirement. Classify links by their role in the rendered content.\
   **Why** — Thumb taps reach the intended control even when adjacent actions are close.
 - **UI-17 — Status in outcome terms, not process mechanics.** Show status and health in outcome or management terms (such as Needs you, Blocked, At risk, On track, or Parked), derived from progress against due dates, blockers, and pending actions rather than background run or worker state. Keep process activity behind a secondary disclosure.\
   **Why** — People can understand what needs attention at a glance on a phone without interpreting background activity.
@@ -128,11 +128,13 @@ For every UX defect found by the owner, QA, a reviewer, or any lane, ship all th
 Apply these six checks at `360–390 px`, using the values in [`brand/tokens.css`](../brand/tokens.css) and [`brand/tokens.json`](../brand/tokens.json):
 
 1. **Thumb reach:** primary navigation and frequent controls sit within comfortable one-handed reach. Bottom tabs respect safe-area insets, and their targets meet `--onsager-size-target: 44px`.
-2. **Touch targets:** every interactive control meets `--onsager-size-target: 44px`, with enough hit separation that adjacent controls do not steal taps.
+2. **Touch targets:** apply UI-16 in the rendered layout. Confirm each standalone control has a contiguous `44 × 44 CSS px` area that activates it. Probe the intended hit area in the relevant scroll and open states, including its edges, to catch clipping, sticky or overlapping elements, and taps intercepted by neighboring controls. Use the rendered role and surrounding prose for classification. An `<a>`, `<p>` or `<li>` tag or a CSS `display` value alone cannot establish the exemption. Check that inline prose links stay visible and keyboard-operable with visible focus and readable wrapping.
 3. **Phone type roles:** body text uses `--onsager-font-size-body: 1rem` (16 px); interactive controls use at least `--onsager-font-size-control: 0.9375rem` (15 px). Form inputs use at least 16 px to prevent iOS focus zoom. Keep a clear heading hierarchy without silent clipping or broken short counts such as `+5`.
 4. **Zero sideways scrolling:** use a fluid single column at 360–390 px with no horizontal document or control overflow.
 5. **Space for content:** use a compact single-row mobile topbar, fold filters and secondary actions, and keep vertical chrome small enough that real content leads above the fold.
 6. **Fast visible response:** show immediate visual feedback on tap, open, and submit; keep loading or status visible during waits. Layer navigation and topbar pickers above open panels and bottom tabs so nothing blocks them.
+
+The `44 × 44 CSS px` standalone minimum is the Onsager standard. The prose exception follows the inline exceptions in WCAG [2.5.5 Target Size (Enhanced), Level AAA](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html) and [2.5.8 Target Size (Minimum), Level AA](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html). The Level AA criterion has its own `24 × 24 CSS px` minimum and exceptions.
 
 ### 3.5 Review and shipping process
 
