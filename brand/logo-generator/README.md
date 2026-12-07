@@ -1,47 +1,47 @@
-# Deterministic Onsager logo generator
+# Onsager grid mark generator
 
-This zero-dependency Node ESM tool creates compact lane or product marks using Onsager's shared 32×32 frame and token palette. It makes no network requests. Generated SVGs are deterministic: the same name, role, glyph, and theme produce identical bytes. Every output is checked against the 1,024-byte UTF-8 limit before it is written.
+This dependency-free Node ESM generator makes compact marks from the shared Onsager grid. It uses no network access or timestamps. The SVG viewBox is `0 0 32 32`; its three columns and rows have 2 px outer margins, widths and heights `7, 10, 7`, and 2 px gutters. Each mark is a set of sharp solid squares with no frame, rounded corners, or text. The reference arrangement `101/010/101` is reserved for Onsager AI.
 
-## CLI
+## Add a mark
+
+Add one object per line to a JSON manifest:
+
+```json
+[
+  { "name": "Atlas", "role": "product", "pattern": "growth" },
+  { "name": "Sample", "role": "research" }
+]
+```
+
+The pattern may be a name from `patterns.json` or a literal grid such as `111/010/010`. When omitted, SHA-256 of the name followed by the role selects a grid from the fixed balanced fallback bank. The same input always selects the same output.
 
 ```sh
-node brand/logo-generator/generate.mjs --name Atlas --role product --glyph rocket --theme auto --out ./atlas
-node brand/logo-generator/generate.mjs --name Atlas --role product --glyph rocket --theme light --out ./atlas-static
-node brand/logo-generator/generate.mjs --name Atlas --role product --glyph rocket --png --out ./atlas
+node brand/logo-generator/generate.mjs --name Atlas --role product --pattern growth --theme auto --out ./atlas
+node brand/logo-generator/generate.mjs --name Atlas --role product --theme light --out ./atlas
+node brand/logo-generator/generate.mjs --manifest ./marks.json --out ./marks
+node brand/logo-generator/generate.mjs --manifest ./marks.json --out ./marks --png
 ```
 
-`--theme auto` writes `logo.svg`, which follows the operating system color preference. `--theme light` or `--theme dark` writes static `logo-light.svg` and `logo-dark.svg`. `--png` additionally exports `favicon-{16,32,64}-{light,dark}.png` with Playwright Chromium. Set `PLAYWRIGHT_MODULE` to an installed Playwright module path when it is not resolvable by Node.
+`--theme auto` writes `logo.svg` with light and dark system color preferences. `--theme light` or `--theme dark` writes its corresponding static `logo-light.svg` or `logo-dark.svg`. `--png` exports 16, 32, and 64 px light and dark PNGs using an already-installed Playwright Chromium. Set `PLAYWRIGHT_MODULE` to an installed Playwright module when it is not at the default local path.
 
-## Library
+## Role colors
 
-```js
-import { generate, generateFiles } from './brand/logo-generator/generate.mjs';
-const svg = generate({ name: 'Atlas', role: 'product', glyph: 'rocket', theme: 'auto' });
-await generateFiles({ name: 'Atlas', role: 'product', glyph: 'rocket', out: './atlas' });
-```
+Colors are copied from the role tokens in `brand/tokens.json`.
 
-Glyph mode renders paths only. `--glyph monogram` uses a deterministic one- or two-letter name mark. Unknown role or glyph names also use the monogram, with a defined fallback role color. The monogram is the only mode that emits text.
+| Role family | Token | Light | Dark |
+| --- | --- | --- | --- |
+| coordination | mark | `#111111` | `#f2f2f2` |
+| architecture | chart-1 | `#174f9e` | `#87b6ff` |
+| control-plane | chart-1 | `#174f9e` | `#87b6ff` |
+| research | chart-4 | `#773f94` | `#dcb6ff` |
+| code-maps | chart-4 | `#773f94` | `#dcb6ff` |
+| qa | chart-2 | `#24663f` | `#80d3aa` |
+| telemetry | chart-2 | `#24663f` | `#80d3aa` |
+| product | chart-3 | `#904a17` | `#f2b777` |
+| commercial | chart-3 | `#904a17` | `#f2b777` |
+| operations | muted | `#5a5a5f` | `#aaaab1` |
+| harness | status-watch | `#845012` | `#f3bd73` |
 
-## Role palette
+## Extend patterns and roles
 
-| Role family | Token | Light | Dark | Default glyph |
-| --- | --- | --- | --- | --- |
-| coordination | chart-1 | `#174f9e` | `#87b6ff` | compass |
-| architecture | chart-4 | `#773f94` | `#dcb6ff` | blocks |
-| research | chart-2 | `#24663f` | `#80d3aa` | book-open |
-| qa | status-watch | `#845012` | `#f3bd73` | shield-check |
-| product | chart-3 | `#904a17` | `#f2b777` | trending-up |
-| control-plane | chart-1 | `#174f9e` | `#87b6ff` | sliders-horizontal |
-| telemetry | chart-4 | `#773f94` | `#dcb6ff` | activity |
-| harness | chart-2 | `#24663f` | `#80d3aa` | wrench |
-| code-maps | chart-3 | `#904a17` | `#f2b777` | git-branch |
-| operations | muted | `#5a5a5f` | `#96969b` | server |
-| commercial | status-good | `#24663f` | `#7cbe94` | briefcase |
-
-The palette values are copied from `brand/tokens.json`; role families can share a token where the source palette has fewer pairs than families.
-
-## Extend the data
-
-Add a role in `roles.json` with `token`, exact `light` and `dark` hex values, and a default glyph already present in `glyphs.json`. Add glyph primitives to `glyphs.json` as compact SVG element strings in the 24×24 Lucide coordinate space. Keep them stroke-based and review their source icon before adding them. Run `node brand/logo-generator/test-generator.mjs` after changing either data file.
-
-Lucide icons are ISC licensed. See [LICENSES/LUCIDE-MIT.txt](LICENSES/LUCIDE-MIT.txt) and https://lucide.dev.
+Add named 3×3 arrangements to `patterns.json`. A pattern must contain nine binary cells and must not equal the reserved Onsager AI arrangement. The 24-entry fallback bank contains balanced 4–6 square arrangements with occupied top and bottom rows and left and right columns. Add role families to `roles.json` with the exact token name and light/dark values from `brand/tokens.json`. Run `node brand/logo-generator/test-generator.mjs` after changing either file.

@@ -1,13 +1,13 @@
 {
-  "coordination": { "token": "chart-1", "light": "#174f9e", "dark": "#87b6ff", "glyph": "compass" },
-  "architecture": { "token": "chart-4", "light": "#773f94", "dark": "#dcb6ff", "glyph": "blocks" },
-  "research": { "token": "chart-2", "light": "#24663f", "dark": "#80d3aa", "glyph": "book-open" },
-  "qa": { "token": "status-watch", "light": "#845012", "dark": "#f3bd73", "glyph": "shield-check" },
-  "product": { "token": "chart-3", "light": "#904a17", "dark": "#f2b777", "glyph": "trending-up" },
-  "control-plane": { "token": "chart-1", "light": "#174f9e", "dark": "#87b6ff", "glyph": "sliders-horizontal" },
-  "telemetry": { "token": "chart-4", "light": "#773f94", "dark": "#dcb6ff", "glyph": "activity" },
-  "harness": { "token": "chart-2", "light": "#24663f", "dark": "#80d3aa", "glyph": "wrench" },
-  "code-maps": { "token": "chart-3", "light": "#904a17", "dark": "#f2b777", "glyph": "git-branch" },
-  "operations": { "token": "muted", "light": "#5a5a5f", "dark": "#96969b", "glyph": "server" },
-  "commercial": { "token": "status-good", "light": "#24663f", "dark": "#7cbe94", "glyph": "briefcase" }
+  "coordination": { "token": "mark", "light": "#111111", "dark": "#f2f2f2" },
+  "architecture": { "token": "chart-1", "light": "#174f9e", "dark": "#87b6ff" },
+  "control-plane": { "token": "chart-1", "light": "#174f9e", "dark": "#87b6ff" },
+  "research": { "token": "chart-4", "light": "#773f94", "dark": "#dcb6ff" },
+  "code-maps": { "token": "chart-4", "light": "#773f94", "dark": "#dcb6ff" },
+  "qa": { "token": "chart-2", "light": "#24663f", "dark": "#80d3aa" },
+  "telemetry": { "token": "chart-2", "light": "#24663f", "dark": "#80d3aa" },
+  "product": { "token": "chart-3", "light": "#904a17", "dark": "#f2b777" },
+  "commercial": { "token": "chart-3", "light": "#904a17", "dark": "#f2b777" },
+  "operations": { "token": "muted", "light": "#5a5a5f", "dark": "#aaaab1" },
+  "harness": { "token": "status-watch", "light": "#845012", "dark": "#f3bd73" }
 }
