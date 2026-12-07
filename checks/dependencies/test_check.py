@@ -20,6 +20,8 @@ class Dependencies(unittest.TestCase):
                  "migration_plan": "https://github.com/onsager-ai/semon/issues/891",
                  "target_date": "2027-01-31"}
         validate_connections({"connections": [valid]})
+        with self.assertRaisesRegex(ValueError, "sql mechanism requires OM-13 exception"):
+            validate_connections({"connections": [base]})
         for change in (
             {"exception": "OM-13"},
             {"migration_plan": valid["migration_plan"], "target_date": valid["target_date"]},

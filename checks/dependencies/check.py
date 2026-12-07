@@ -413,6 +413,8 @@ def validate_connections(data):
         if not has_exception:
             if has_migration_plan or has_target_date:
                 raise ValueError(f"connection {index}: migration_plan and target_date require exception")
+            if row.get("mechanism") == "sql":
+                raise ValueError(f"connection {index}: sql mechanism requires OM-13 exception")
             continue
         if row["exception"] != "OM-13":
             raise ValueError(f"connection {index}: exception must be OM-13")

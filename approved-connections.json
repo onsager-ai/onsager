@@ -8,6 +8,7 @@
   "connections": [
     {"consumer": "Ostrom", "owner": "Semon", "operation": "read", "mechanism": "http", "target": "spend v2"},
     {"consumer": "budget-alerts", "owner": "Semon", "operation": "read", "mechanism": "http", "target": "spend v2"},
+    {"consumer": "budget-alerts", "owner": "Semon", "operation": "read", "mechanism": "sql", "target": "spend and context fact tables", "exception": "OM-13", "migration_plan": "https://github.com/onsager-ai/onsager/blob/main/docs/operating-model.md#dependency-layer-rules-owner-adopted--2026-12-06", "target_date": "2026-12-15"},
     {"consumer": "Hayek", "owner": "Ostrom", "operation": "read", "mechanism": "http", "target": "decisions"},
     {"consumer": "Hayek", "owner": "Ostrom", "operation": "write", "mechanism": "owner-verified http", "target": "decisions"},
     {"consumer": "Hayek", "owner": "Ostrom", "operation": "read", "mechanism": "http", "target": "deep requests", "condition": "live owner bridge"},
