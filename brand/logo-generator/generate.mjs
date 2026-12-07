@@ -56,7 +56,7 @@ export async function generateFiles({ name, role, pattern, out = '.', theme = 'a
 }
 
 async function renderPng(dir, name, role, pattern) {
-  const modulePath = process.env.PLAYWRIGHT_MODULE ?? '/home/marvin/marvinzhang.dev/node_modules/playwright/index.mjs';
+  const modulePath = process.env.PLAYWRIGHT_MODULE ?? 'playwright';
   const { chromium } = await import(modulePath);
   const browser = await chromium.launch({ headless: true });
   try {
