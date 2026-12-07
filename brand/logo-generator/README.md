@@ -1,47 +1,28 @@
-# Onsager grid mark generator
+# Onsager monochrome mark generator
 
-This dependency-free Node ESM generator makes compact marks from the shared Onsager grid. It uses no network access or timestamps. The SVG viewBox is `0 0 32 32`; its three columns and rows have 2 px outer margins, widths and heights `7, 10, 7`, and 2 px gutters. Each mark is a set of sharp solid squares with no frame, rounded corners, or text. The reference arrangement `101/010/101` is reserved for Onsager AI.
+This dependency-free Node ESM generator creates monochrome `32×32` SVG marks. Every mark has the mandatory `10×10` core at `(11,11)` and a 4–8 rectangle perimeter arrangement using sharp 4 px bars or nodes within `2..30`. Perimeter elements keep at least 5 px clearance from the core. SVG output has no text elements and stays within 1 KB.
 
-## Add a mark
-
-Add one object per line to a JSON manifest:
-
-```json
-[
-  { "name": "Atlas", "role": "product", "pattern": "growth" },
-  { "name": "Sample", "role": "research" }
-]
-```
-
-The pattern may be a name from `patterns.json` or a literal grid such as `111/010/010`. When omitted, SHA-256 of the name followed by the role selects a grid from the fixed balanced fallback bank. The same input always selects the same output.
+## Generate a mark
 
 ```sh
-node brand/logo-generator/generate.mjs --name Atlas --role product --pattern growth --theme auto --out ./atlas
-node brand/logo-generator/generate.mjs --name Atlas --role product --theme light --out ./atlas
-node brand/logo-generator/generate.mjs --manifest ./marks.json --out ./marks
-node brand/logo-generator/generate.mjs --manifest ./marks.json --out ./marks --png
+node brand/logo-generator/generate.mjs --name Atlas
+node brand/logo-generator/generate.mjs --name Atlas --role product --motif radial-hub --theme dark --out ./atlas
+node brand/logo-generator/generate.mjs --name Atlas --rects '[[14,2,4,4],[26,14,4,4],[14,26,4,4],[2,14,4,4]]' --theme currentColor --out ./atlas
+node brand/logo-generator/generate.mjs --manifest ./marks.jsonl --out ./marks
+node brand/logo-generator/generate.mjs --name Atlas --png --out ./atlas
 ```
 
-`--theme auto` writes `logo.svg` with light and dark system color preferences. `--theme light` or `--theme dark` writes its corresponding static `logo-light.svg` or `logo-dark.svg`. `--png` exports 16, 32, and 64 px light and dark PNGs using an already-installed Playwright Chromium. Set `PLAYWRIGHT_MODULE` to an installed Playwright module when it is not at the default local path.
+`--role` is an optional SHA-256 salt. The normalized name (Unicode NFKC, trimmed, whitespace-collapsed, and lowercased) plus that optional salt selects one of 32 fixed, balanced fallback arrangements. Repeated input produces the same geometry. `--motif` selects a named arrangement in `motifs.json`; `--rects` accepts a JSON array of `[x,y,width,height]` perimeter tuples. The mandatory core may be included in custom tuples. Named, custom, and fallback marks are checked against every entry in `reserved.json` using sorted rectangle tuples.
 
-## Role colors
+A manifest is UTF-8 JSON Lines: one object per line, with `name` and optional `role`, `motif`, or `rects`. Each mark is written to a name-based subdirectory. `--theme auto` writes `logo.svg` using the light/dark system preference. `--theme light` and `--theme dark` write static `logo-light.svg` or `logo-dark.svg`. `--theme currentColor` writes a symbol-only `logo.svg`. The `--png` option exports 16, 32, and 64 px light and dark PNGs through an already-installed Playwright Chromium; it does not download dependencies.
 
-Colors are copied from the role tokens in `brand/tokens.json`.
+## Monochrome themes
 
-| Role family | Token | Light | Dark |
-| --- | --- | --- | --- |
-| coordination | mark | `#111111` | `#f2f2f2` |
-| architecture | chart-1 | `#174f9e` | `#87b6ff` |
-| control-plane | chart-1 | `#174f9e` | `#87b6ff` |
-| research | chart-4 | `#773f94` | `#dcb6ff` |
-| code-maps | chart-4 | `#773f94` | `#dcb6ff` |
-| qa | chart-2 | `#24663f` | `#80d3aa` |
-| telemetry | chart-2 | `#24663f` | `#80d3aa` |
-| product | chart-3 | `#904a17` | `#f2b777` |
-| commercial | chart-3 | `#904a17` | `#f2b777` |
-| operations | muted | `#5a5a5f` | `#aaaab1` |
-| harness | status-watch | `#845012` | `#f3bd73` |
+| Theme | SVG fill | Use |
+| --- | --- | --- |
+| `auto` | `currentColor` | Adapts to light and dark system appearance |
+| `light` | `#111111` | Static light mark |
+| `dark` | `#f2f2f2` | Static dark mark |
+| `currentColor` | `currentColor` | Clean symbol-only mark |
 
-## Extend patterns and roles
-
-Add named 3×3 arrangements to `patterns.json`. A pattern must contain nine binary cells and must not equal the reserved Onsager AI arrangement. The 24-entry fallback bank contains balanced 4–6 square arrangements with occupied top and bottom rows and left and right columns. Add role families to `roles.json` with the exact token name and light/dark values from `brand/tokens.json`. Run `node brand/logo-generator/test-generator.mjs` after changing either file.
+The generator deliberately has no role palette or color-token mapping. See [`../monochrome-marks.md`](../monochrome-marks.md) for the canonical mark rules and reserved marks.

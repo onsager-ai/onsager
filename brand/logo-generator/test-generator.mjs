@@ -1,60 +1,83 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { fallback, generate, GRID, patterns, reserved, roles, resolvePattern } from './generate.mjs';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { CORE, fallback, generate, generateManifest, motifs, resolveRects, reserved } from './generate.mjs';
 
-const reservedPattern = '101/010/101';
-assert.deepEqual(reserved, [reservedPattern]);
-assert.ok(!Object.values(patterns).includes(reservedPattern));
-assert.equal(fallback.length, 24);
-assert.equal(new Set(fallback).size, fallback.length);
-for (const pattern of fallback) {
-  assert.match(pattern, /^[01]{3}\/[01]{3}\/[01]{3}$/);
-  assert.ok(!reserved.includes(pattern));
-  const rows = pattern.split('/');
-  assert.ok(rows[0].includes('1') && rows[2].includes('1'));
-  assert.ok(rows.some(row => row[0] === '1') && rows.some(row => row[2] === '1'));
-  const count = [...pattern].filter(bit => bit === '1').length;
-  assert.ok(count >= 4 && count <= 6);
-}
+assert.equal(fallback.length, 32);
+assert.equal(new Set(fallback.map(rects => JSON.stringify(rects))).size, fallback.length);
+assert.equal(reserved.length, 7);
+const signature = rects => JSON.stringify([...rects].map(rect => [...rect]).sort((a, b) => {
+  for (let i = 0; i < 4; i++) if (a[i] !== b[i]) return a[i] - b[i];
+  return 0;
+}));
+const reservedSignatures = new Set(reserved.map(item => signature(item.rects)));
+assert.deepEqual(Object.keys(motifs), ['radial-hub', 'relay-bus', 'keystone-arch', 'cantilever-pavilion', 'twin-rails', 'corner-nodes', 'open-portal', 'staggered-bridge', 'tri-dock', 'split-frame', 'north-gate', 'south-gate']);
 
-function validateSvg(svg, expectedColor) {
+function validateSvg(svg, theme) {
   assert.ok(Buffer.byteLength(svg, 'utf8') <= 1024);
-  assert.ok(!svg.includes('<text'));
-  assert.ok(!svg.includes('<path'));
-  assert.ok(!svg.includes('rx='));
-  assert.ok(!svg.includes('stroke='));
-  assert.ok(svg.includes(expectedColor));
+  assert.ok(!/<text\b|<path\b|\brx=|\bstroke=/u.test(svg));
+  const colorTokens = [...svg.matchAll(/#[\da-f]{3,8}/giu)].map(match => match[0].toLowerCase());
+  assert.ok(colorTokens.every(token => ['#111111', '#f2f2f2'].includes(token)));
+  const fills = [...svg.matchAll(/\bfill="([^"]+)"/gu)].map(match => match[1]);
+  assert.ok(fills.length > 0 && fills.every(fill => ['#111111', '#f2f2f2', 'currentColor'].includes(fill)));
+  if (theme === 'auto') {
+    assert.match(svg, /:root \{ color: #111111; \} @media \(prefers-color-scheme: dark\) \{ :root \{ color: #f2f2f2; \} \}/u);
+    assert.match(svg, /<g fill="currentColor">/u);
+  } else if (theme === 'currentColor') assert.match(svg, /<g fill="currentColor">/u);
+  else assert.match(svg, new RegExp(`<g fill="${theme === 'dark' ? '#f2f2f2' : '#111111'}">`, 'u'));
   execFileSync('python3', ['-c', 'import sys,xml.etree.ElementTree as E; E.fromstring(sys.stdin.read())'], { input: svg });
-  const rects = [...svg.matchAll(/<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"\/>/g)].map(m => m.slice(1).map(Number));
-  assert.ok(rects.length > 0);
-  for (const [x, y, width, height] of rects) {
-    assert.ok(GRID.x.includes(x) && GRID.y.includes(y));
-    assert.equal(width, GRID.width[GRID.x.indexOf(x)]);
-    assert.equal(height, GRID.height[GRID.y.indexOf(y)]);
+  const rects = [...svg.matchAll(/<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"\/>/gu)].map(match => match.slice(1).map(Number));
+  assert.ok(rects.some(rect => JSON.stringify(rect) === JSON.stringify(CORE)));
+  assert.ok(rects.length >= 5 && rects.length <= 9);
+  for (const [x, y, width, height] of rects.slice(1)) {
+    assert.ok(x >= 2 && y >= 2 && x + width <= 30 && y + height <= 30);
+    assert.ok(width === 4 || height === 4);
+    assert.ok(x === 2 || y === 2 || x + width === 30 || y + height === 30);
+    const gapX = Math.max(11 - (x + width), x - 21, 0);
+    const gapY = Math.max(11 - (y + height), y - 21, 0);
+    assert.ok(gapX >= 5 || gapY >= 5);
   }
 }
 
-for (const [role, family] of Object.entries(roles)) {
-  const auto = generate({ name: role, role, pattern: 'workbench' });
-  assert.equal(auto, generate({ name: role, role, pattern: 'workbench' }));
-  validateSvg(auto, family.light);
-  validateSvg(generate({ name: role, role, pattern: 'workbench', theme: 'light' }), family.light);
-  validateSvg(generate({ name: role, role, pattern: 'workbench', theme: 'dark' }), family.dark);
-}
-for (const [name, pattern] of Object.entries(patterns)) {
-  validateSvg(generate({ name, role: 'product', pattern }), roles.product.light);
-}
-for (const [name, role] of [['Atlas', 'product'], ['Atlas', 'product'], ['North', 'research']]) {
-  const selected = resolvePattern({ name, role });
-  assert.ok(fallback.includes(selected));
-  assert.equal(selected, resolvePattern({ name, role }));
-  validateSvg(generate({ name, role }), roles[role].light);
-}
-assert.notEqual(resolvePattern({ name: 'Atlas', role: 'product' }), resolvePattern({ name: 'Atlas', role: 'research' }));
-assert.throws(() => generate({ name: 'Forbidden', role: 'product', pattern: reservedPattern }), /reserved/);
-assert.throws(() => generate({ name: 'Invalid', role: 'product', pattern: '101010101' }), /Invalid/);
-assert.throws(() => generate({ name: 'Unknown', role: 'unknown' }), /known role/);
+const base = resolveRects({ name: 'Atlas' });
+assert.deepEqual(base, resolveRects({ name: ' atlas ' }));
+assert.deepEqual(base, resolveRects({ name: 'Atlas', role: undefined }));
+assert.equal(generate({ name: 'Atlas' }), generate({ name: 'Atlas' }));
+for (const theme of ['auto', 'light', 'dark', 'currentColor']) validateSvg(generate({ name: 'Atlas', theme }), theme);
 
-const exact = generate({ name: 'Test', role: 'coordination', pattern: '101/010/010', theme: 'light' });
-assert.match(exact, /fill="#111111"/);
-console.log(`PASS: ${Object.keys(roles).length} role families, ${Object.keys(patterns).length} named patterns, ${fallback.length} fallback grids, geometry, XML, determinism, and size`);
+for (const [name, rects] of Object.entries(motifs)) {
+  const svg = generate({ name, motif: name });
+  validateSvg(svg, 'auto');
+  assert.equal(svg, generate({ name, motif: name }));
+  assert.doesNotThrow(() => resolveRects({ name, rects }));
+  assert.ok(!reservedSignatures.has(signature([CORE, ...resolveRects({ name, rects })])));
+}
+for (const rects of fallback) {
+  const perimeter = new Set(rects.map(rect => JSON.stringify(rect)));
+  assert.ok(rects.every(([x, y, width, height]) => perimeter.has(JSON.stringify([28 - x, 28 - y, width, height]))));
+  validateSvg(generate({ name: 'Fallback', rects }), 'auto');
+  assert.doesNotThrow(() => resolveRects({ name: 'Fallback', rects }));
+  assert.ok(!reservedSignatures.has(signature([CORE, ...rects])));
+}
+for (const item of reserved) {
+  assert.throws(() => generate({ name: 'Custom', rects: item.rects }), /reserved/u, item.name);
+  const fallbackSvg = generate({ name: item.name });
+  const fallbackGeometry = [...fallbackSvg.matchAll(/<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"\/>/gu)].map(match => match.slice(1).map(Number));
+  assert.ok(!reservedSignatures.has(signature(fallbackGeometry)), item.name);
+}
+assert.throws(() => generate({ name: 'Bad theme', theme: 'blue' }), /Theme/u);
+assert.throws(() => generate({ name: 'Bad motif', motif: 'missing' }), /Unknown motif/u);
+assert.throws(() => generate({ name: 'Bad rects', rects: [[2, 2, 4, 4]] }), /4–8/u);
+
+const temp = await mkdtemp(join(tmpdir(), 'onsager-marks-'));
+try {
+  const manifest = join(temp, 'manifest.jsonl');
+  await writeFile(manifest, '{"name":"One","motif":"radial-hub"}\n{"name":"Two","role":"sample"}\n');
+  await generateManifest(manifest, { out: join(temp, 'out') });
+  assert.ok((await readFile(join(temp, 'out', 'one', 'logo.svg'), 'utf8')).includes('currentColor'));
+  assert.ok((await readFile(join(temp, 'out', 'two', 'logo.svg'), 'utf8')).includes('currentColor'));
+} finally { await rm(temp, { recursive: true, force: true }); }
+
+console.log(`PASS: ${reserved.length} reserved marks, ${Object.keys(motifs).length} named motifs, ${fallback.length} fallback arrangements, four themes, XML, monochrome, determinism, collision rejection, manifest, geometry, and 1 KB limit`);
