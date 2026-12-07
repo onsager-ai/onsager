@@ -1,0 +1,21 @@
+name: Public leak report
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: onsager-ai/ostrom/checks/public-leaks@6c64038a80daaba0ee4d0f09d35e69e118829b13
+        with:
+          mode: report-only

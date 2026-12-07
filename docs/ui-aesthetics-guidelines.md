@@ -1,5 +1,5 @@
 # Onsager UI Aesthetics Guidelines
-Date: 2026-12-02 · Status: owner-approved · Topic: Product & Launch · Request ID: 3cbc4675:1077, 1092
+Date: 2026-12-02 · Status: owner-approved · Topic: Product & Launch
 Mirror of [onsager-ai/hayek#22](https://github.com/onsager-ai/hayek/pull/22), merged at `8890f28e2cb3b95e9058ec4cd22aba444b2b9119`.
 
 ## 1. Question
