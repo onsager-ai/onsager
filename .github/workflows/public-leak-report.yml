@@ -18,4 +18,4 @@ jobs:
           fetch-depth: 2
       - uses: onsager-ai/ostrom/checks/public-leaks@6c64038a80daaba0ee4d0f09d35e69e118829b13
         with:
-          mode: report-only
+          mode: enforce
