@@ -3,7 +3,7 @@
 
 import argparse
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timezone
 import json
 from pathlib import Path
 import re
@@ -361,7 +361,8 @@ def scan_known_calls(consumer, source, emit, warnings, schedules):
             warnings.add(f"{source.path}: indirect CLI read and write could not both be traced")
 
 
-def assess(edge, policy, layers):
+def assess(edge, policy, layers, today=None):
+    today = today or datetime.now(timezone.utc).date()
     rules = []
     source_layer = layers[edge.consumer]
     owner_layer = layers.get(edge.owner)
@@ -375,6 +376,8 @@ def assess(edge, policy, layers):
     key = tuple(getattr(edge, field) for field in FIELDS)
     entry = policy.get(key)
     if isinstance(entry, dict) and entry.get("exception") == "OM-13":
+        if date.fromisoformat(entry["target_date"]) < today:
+            return "overdue", []
         return "exception", []
     if edge.operation == "write" and edge.mechanism != "owner-verified http" and not policy.get(key):
         rules.append("OM-14")
@@ -490,6 +493,7 @@ def main():
         retirement = f" [{edge.retirement}]" if edge.retirement else ""
         print(f"{status.upper()}{retirement} {edge.consumer} -> {edge.owner} "
               f"{edge.operation} {edge.target} via {edge.mechanism}"
+              f'{" (OM-13 exception OVERDUE since " + policy[tuple(getattr(edge, field) for field in FIELDS)]["target_date"] + ")" if status == "overdue" else ""}'
               f"{' (' + ', '.join(rules) + ')' if rules else ''}")
         for location in edge.evidence:
             print(f"  {location}")

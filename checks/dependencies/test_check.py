@@ -1,4 +1,5 @@
 import json
+from datetime import date
 from pathlib import Path
 import subprocess
 import sys
@@ -13,6 +14,15 @@ def scan_text(consumer, files):
 
 
 class Dependencies(unittest.TestCase):
+    def test_om13_exception_becomes_report_only_overdue(self):
+        edge = Edge("budget-alerts", "Semon", "read", "sql", "spend and context fact tables", ())
+        key = ("budget-alerts", "Semon", "read", "sql", "spend and context fact tables")
+        layers = {"budget-alerts": 4, "Semon": 2}
+        future = {key: {"exception": "OM-13", "target_date": "2027-01-31"}}
+        past = {key: {"exception": "OM-13", "target_date": "2026-01-31"}}
+        self.assertEqual(assess(edge, future, layers, today=date(2026, 12, 7)), ("exception", []))
+        self.assertEqual(assess(edge, past, layers, today=date(2026, 12, 7)), ("overdue", []))
+
     def test_om13_exception_metadata_validation(self):
         base = {"consumer": "budget-alerts", "owner": "Semon", "operation": "read",
                 "mechanism": "sql", "target": "spend v2"}
