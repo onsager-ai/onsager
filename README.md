@@ -8,7 +8,7 @@ Small, composable open-source tools for AI-assisted engineering.
 | --- | --- |
 | [agent-workbench](https://github.com/onsager-ai/agent-workbench) | Orchestrate Claude Code and Codex as one team. |
 | [semon](https://github.com/onsager-ai/semon) | Telemetry and cost tracking for coding agents. |
-| [ostrom](https://github.com/onsager-ai/ostrom) | Governed agent-workflow conventions plugin. |
+| [ostrom](https://github.com/onsager-ai/ostrom) | Fleet control plane for routing work and coordinating coding agents. |
 | [duhem](https://github.com/onsager-ai/duhem) · [duhem-docs](https://github.com/onsager-ai/duhem-docs) | Real-system test verdicts that gate merges. |
 | [tolmap](https://github.com/onsager-ai/tolmap) | Maps source repositories for humans and agents. |
 | [kirzner](https://github.com/onsager-ai/kirzner) | Local-first business workspace and multi-channel publishing CLI (formerly ArtiPub). |
