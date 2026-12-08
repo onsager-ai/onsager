@@ -26,6 +26,7 @@ flowchart TD
         n10["Ostrom UI and digest"]
         n11["budget-alerts"]
         n12["AWB contact list"]
+        n13["AWB roster sync"]
     end
     n8 -->|"read spend v2 (http)"| n4
     n11 -->|"read spend v2 (http)"| n4
@@ -44,4 +45,5 @@ flowchart TD
     n4 -->|"read repository monitoring (http)"| n1
     n4 -->|"read repository monitoring (owner cli)"| n1
     n4 -->|"read billing and quotas (http)"| n2
+    n13 -->|"read roster snapshot (owner cli)"| n8
 ```
