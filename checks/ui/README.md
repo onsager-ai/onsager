@@ -15,7 +15,7 @@ GitHub Actions runs the fixtures in Chromium and WebKit. Cases cover 360, 390, a
 
 ## Use in a product
 
-UI-12 applies to phone bottom bars. UI-25 applies to every route in the application shell. UI-26 also applies to page titles, section headings, navigation items, menu items, and mobile tabs outside that shell.
+UI-12 applies to phone bottom bars. UI-25 applies to every route in the application shell. UI-26 also applies to page titles, section headings, navigation items, menu items, and mobile tabs outside that shell. UI-28 applies to mobile modal bottom sheets.
 
 Import [shared.mjs](shared.mjs) from a checkout pinned to a reviewed commit. The module accepts the product's existing Playwright `Page` and `Locator` objects. Add the selectors below to shared components and exercise populated routes through the product's browser gate.
 
@@ -59,6 +59,30 @@ Import [block-information.mjs](block-information.mjs) at a reviewed commit. Call
 - Use `required: true` when the candidate fixture must render a matching state or metric. Bind the settled route separately so loading shells cannot pass. Exercise each expected state with seeded data or the gate’s normal release fixture.
 
 A product Duhem VD can call a product-owned Node command with `cli/invoke`. The command can call `runBlockInformation(browserType, cases)` with the installed Playwright engine and cases containing `url`, `ready`, `viewport`, `colorScheme`, and the bindings above. It emits JSON observations on stdout and exits 1 when any view has findings. Assert that its exit code is zero and retain the action outputs in the ordinary Duhem evidence.
+
+### Modal bottom sheet check
+
+Import [bottom-sheet.mjs](bottom-sheet.mjs) at a reviewed commit. The file has no runtime imports and can be fetched individually and verified against its pinned SHA-256. Bind each mobile modal sheet to its normal opener in the product's Playwright gate. Use a settled page with the sheet initially closed and keep the opener reachable after the checker scrolls the background.
+
+```js
+import { assertModalBottomSheet } from './bottom-sheet.mjs';
+
+await assertModalBottomSheet(page, {
+  name: 'Filters',
+  sheet: page.getByRole('dialog', { name: 'Filters', includeHidden: true }),
+  open: () => page.getByRole('button', { name: 'Open filters' }).click(),
+  close: () => page.getByRole('button', { name: 'Close filters' }).click(),
+});
+```
+
+`assertModalBottomSheet(page, options)` returns `{ metrics }` and throws with the sheet name and finding codes on failure. `checkModalBottomSheet(page, options)` returns `{ pass, findings, metrics }` for callers that collect evidence before asserting the verdict. Findings include the probe and observed values when available.
+
+For tall sheets, a downward drag over a scrolled content area must keep the sheet stationary; movement reports `internal-scroll-translated-sheet`, while dismissal reports `internal-scroll-dismissed-sheet`.
+
+- Mark the actual interactive element with `data-ui-sheet-handle`. It can paint the pill itself or contain a colored pill element or pseudo-element. The default selector also recognizes `data-sheet-grabber`, `.sheet-handle`, and `.sheet-grabber`. Pass `handle` to override the selector. Pass `scrollBody` if automatic detection would pick the wrong scrollable area. Strings for both options are relative to the sheet. The `sheet`, `handle`, `scrollBody`, and `backgroundScrollTarget` options accept a selector or Playwright Locator.
+- The checker uses `document.scrollingElement` by default. Pass `backgroundScrollTarget` for a scrollable app shell. When the page has less than 160 CSS px of scroll range, the checker temporarily adds a spacer and records `backgroundSpacerInjected`. Use `ensureScrollableBackground: false` when the fixture provides its own scroll range. The checker removes the spacer and restores the starting scroll offset during cleanup. Supply `close` when cleanup needs a product action other than Escape.
+- Use the default 28 CSS px short drag unless the component requires an explicit `snapBackDistancePx`. The check drags past the expected dismissal threshold of 140 CSS px or 48% of the sheet height, whichever is greater. Set `dismissDistancePx` to the product's threshold where it differs. Both gestures are clamped to the available space. `checkInternalScroll` defaults to true and tests that a downward drag keeps a tall, already scrolled sheet open.
+- Run Chromium and WebKit at phone widths such as 360 and 390 CSS px. The checker uses browser wheel input and pointer drags. Mobile WebKit disables Playwright wheel input, so the checker dispatches a wheel event and exercises the eligible scroll chain there. The metrics record this as `simulatedWheel`. It dispatches Touch Events for app handlers and checks the eligible scroll chain for an uncanceled touch pan. These touch probes model scroll eligibility and leave physical phone gesture and overscroll behavior for device checks. Cover the product's close button, Escape, backdrop tap, and reduced-motion behavior in its journeys.
 
 ### Ostrom
 

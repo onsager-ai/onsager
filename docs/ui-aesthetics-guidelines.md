@@ -77,6 +77,8 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
   **Why** — Familiar shapes help people scan, and visible words make each destination clear.
 - **UI-27 — Each block adds information.** Keep a block on an owner screen only if it tells the owner something they cannot already see on that screen. Show each metric once per view. Give empty and all-clear states one concise status line. When UI-09 calls for an unavailable value, put the status and its plain-language reason together on one line. On Ostrom Home, show the pending decision count in the inbox without repeating it in a summary card. When the inbox is empty, use “Nothing needs you” as its single status line.\
   **Why** — The owner can scan for new information on a phone without scrolling past repeated numbers or empty cards.
+- **UI-28 — Modal bottom sheets lock background scroll and drag to dismiss.** Keep the page still while the sheet is open. Give users a visible grab handle and a downward drag that follows their finger. See [Modal bottom sheets](#modal-bottom-sheets).\
+  **Why** — People can act on the sheet, dismiss it with one hand, and return to the same spot on the page.
 
 ### Global topbar
 
@@ -93,6 +95,16 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
 - Hide a decorative glyph beside a label from assistive technology and keep it out of the tab order. Give standalone icon buttons an accessible name that describes the action. Use text or an accessible name anywhere a glyph conveys state or meaning on its own.
 
 The [shared browser checks](../checks/ui/README.md) exercise both rules. Run them in product pull requests against every application route at the required viewport and theme combinations. Derive the expected routes from the router inventory independently of the browser cases so a new, unchecked route fails the gate.
+
+### Modal bottom sheets
+
+- Apply UI-28 to mobile modal sheets anchored to the bottom edge. Desktop side drawers, centered dialogs, and persistent non-modal map sheets are outside its scope.
+- Lock scrolling on both the root (`html`) and `body` while the sheet is open. Block backdrop wheel and touch scrolling, and keep overscroll at the top and bottom of the sheet from reaching the page. When the sheet closes, unlock the page and restore its exact scroll position. A fixed-body lock can hold the page at its prior offset on iOS.
+- Put a visible, centered pill near the top edge inside a dedicated drag handle. Mark the handle with `data-ui-sheet-handle` or supply its selector to the check. Give the handle a generous touch target around the crisp pill.
+- Track a downward drag live from the handle. A header or sheet body may also start the gesture when the scrollable content is at `scrollTop === 0`. Snap back after a short drag. Dismiss after a drag past the threshold or a fast downward flick. Give a tall sheet's internal scroll priority while `scrollTop > 0`.
+- Keep the close button, Escape, and backdrop tap working. Respect `prefers-reduced-motion` for opening, closing, and snapping back.
+
+Bind the [shared modal bottom sheet check](../checks/ui/README.md#modal-bottom-sheet-check) in the product browser gate for every mobile modal sheet.
 
 ### Viewer-local time check
 
@@ -167,7 +179,7 @@ Run the [owner-screen browser checks](../checks/ui/README.md#owner-screen-checks
 
 ### 3.4 Mobile comfort checks
 
-Apply these six checks at `360–390 px`, using the values in [`brand/tokens.css`](../brand/tokens.css) and [`brand/tokens.json`](../brand/tokens.json):
+Apply these checks at `360–390 px`, using the values in [`brand/tokens.css`](../brand/tokens.css) and [`brand/tokens.json`](../brand/tokens.json):
 
 1. **Thumb reach:** primary navigation and frequent controls sit within comfortable one-handed reach. Bottom tabs meet UI-12 and UI-26, and their targets meet `--onsager-size-target: 44px`.
 2. **Touch targets.** Apply UI-16 in the rendered layout. Standalone controls need an effective hit area of at least `44 × 44 CSS px`. A rounded control whose box meets that minimum passes when the uncovered corners hit background. If a neighboring control receives the tap at one of those corners, the check fails. Probe edges and suspected overlaps in the relevant scroll and open states. Exclude areas lost to clipping, sticky chrome, other overlapping elements, or gaps between wrapped fragments. Use the rendered role and surrounding prose for classification. An `<a>`, `<p>` or `<li>` tag or a CSS `display` value alone cannot establish the exemption. Verify visibility, keyboard activation and visible focus for all controls, and check that inline prose links wrap within the text and remain readable.
@@ -175,6 +187,7 @@ Apply these six checks at `360–390 px`, using the values in [`brand/tokens.css
 4. **Zero sideways scrolling:** use a fluid single column at 360–390 px with no horizontal document or control overflow.
 5. **Space for content:** use a compact mobile topbar for the title and primary selectors, and place secondary actions with the content they affect.
 6. **Fast visible response:** show immediate visual feedback on tap, open, and submit; keep loading or status visible during waits. Layer navigation and topbar pickers above open panels and bottom tabs so nothing blocks them.
+7. **Modal bottom sheets.** Apply UI-28 to keep the page still, give the sheet a grab handle, and restore the page position on dismissal.
 
 The `44 × 44 CSS px` standalone minimum is the Onsager standard. The prose exception follows the inline exceptions in WCAG [2.5.5 Target Size (Enhanced), Level AAA](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html) and [2.5.8 Target Size (Minimum), Level AA](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html). The Level AA criterion has its own `24 × 24 CSS px` minimum and exceptions.
 

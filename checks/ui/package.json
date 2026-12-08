@@ -2,7 +2,7 @@
   "name": "onsager-ui-checks",
   "private": true,
   "scripts": {
-    "test": "node --test shared.test.mjs"
+    "test": "node --test shared.test.mjs bottom-sheet.test.mjs"
   },
   "devDependencies": {
     "playwright": "1.61.1"
