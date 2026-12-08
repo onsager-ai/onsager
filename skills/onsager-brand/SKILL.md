@@ -14,7 +14,7 @@ Policy decision: Follow the owner's 2026-12-08 decision on the shared mark desig
 
 ## Prevent overlap
 
-- Before generating candidates, list every mark in use: Onsager AI, Agent Workbench, Ostrom, Duhem, Semon, Tolmap, Kirzner, Follett, Brooks, Peirce, Gutenberg, Barnard, and Bush. Include product favicons and lane logos; inspect the SVGs under `brand/` and keep `brand/logo-generator/reserved.json` complete with their canonical geometries.
+- Before generating candidates, inventory every mark currently in use: the Onsager mark, all product favicons, and all lane logos, including canonical 32×32 grid marks and existing bespoke (non-grid) marks. Include the full inventory in the existing-marks strip below the contact sheet for visual collision review. Keep `brand/logo-generator/reserved.json` complete for every canonical grid mark; its schema stores grid-mark geometries for automated generator collision checks. Check bespoke marks visually against the contact sheet strip.
 - Check every candidate against every reserved and existing mark so its silhouette does not overlap an existing one. Use custom `--rects` for new candidates; do not reuse a named `--motif` already assigned to a mark.
 
 ## Review a contact sheet
