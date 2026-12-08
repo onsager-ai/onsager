@@ -224,7 +224,11 @@ for (const engine of [chromium, webkit]) {
             ['unavailable-needs-visible-reason', 'delivery-unavailable'],
             ['duplicate-metric', 'PRs/all/today'],
           ] : []);
-          assert.equal(result.observations.find(({ key }) => key === 'PRs/all/today').blocks.length, broken ? 2 : 1);
+          const metric = result.observations.find(({ key }) => key === 'PRs/all/today');
+          assert.equal(metric.blocks.length, broken ? 2 : 1);
+          assert.ok(metric.blocks.every((block) => !('fullText' in block)));
+          const duplicate = result.findings.find(({ code }) => code === 'duplicate-metric');
+          assert.ok(!duplicate || duplicate.blocks.every((block) => !('fullText' in block)));
           if (broken) {
             assert.equal(result.findings[0].card, true);
             assert.equal(result.findings[1].height, 80);

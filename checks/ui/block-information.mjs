@@ -73,7 +73,8 @@ export async function checkBlockInformation(page, { states = [], metrics = [] })
   }
   for (const { key, selector, required } of metrics) {
     const blocks = (await visible(page, selector).evaluateAll(snapshot))
-      .filter(({ text }) => text.length > 0);
+      .filter(({ text }) => text.length > 0)
+      .map(({ fullText, ...observation }) => observation);
     observations.push({ key, selector, blocks });
     if (required && blocks.length === 0) {
       findings.push({ code: 'required-binding-missing', key, selector });
