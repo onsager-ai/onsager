@@ -511,21 +511,24 @@ export async function assertBottomBarClearance(bar, {
 // Each fixture binds the request made by the app's ordinary load or refresh.
 // Keep it pending until the assertion has observed the actual browser state.
 async function withHeldRefreshes(page, run) {
-  const pending = new Set();
+  const routes = [];
   try {
     await run(async ({ url, start }) => {
       const captured = Promise.withResolvers();
-      let request;
+      let held;
+      let released = false;
       const capture = (route) => {
-        request = route;
+        if (held) return route.fallback();
+        held = route;
         captured.resolve();
       };
-      const cancel = async () => {
-        await page.unroute(url, capture);
-        if (request) await request.abort();
-      };
-      await page.route(url, capture, { times: 1 });
-      pending.add(cancel);
+      // Playwright can continue requests in flight when it removes the last
+      // route. Keep the handlers installed even after their first match.
+      await page.route(url, capture);
+      routes.push({
+        abort: async () => { if (held && !released) await held.abort(); },
+        unroute: () => page.unroute(url, capture),
+      });
       const timer = setTimeout(() => captured.reject(new Error(`No refresh request matched ${url}`)), 5000);
       try {
         await Promise.all([captured.promise, start()]);
@@ -533,13 +536,17 @@ async function withHeldRefreshes(page, run) {
         clearTimeout(timer);
       }
       return async (reply) => {
-        await request.fulfill(reply);
-        pending.delete(cancel);
-        return request.request();
+        released = true;
+        await held.fulfill(reply);
+        return held.request();
       };
     });
   } finally {
-    await Promise.all([...pending].map((cancel) => cancel()));
+    try {
+      await Promise.all(routes.map(({ abort }) => abort()));
+    } finally {
+      await Promise.all(routes.map(({ unroute }) => unroute()));
+    }
   }
 }
 

@@ -265,6 +265,9 @@ for (const engine of [chromium, webkit]) {
       ownerCase(`UI-14 ${progressPosition} (${edge}, ${completionOrder}): ${defect || (reason ? 'reject' : 'pass')}`, async (page) => {
         const target = await ownerFixture(page, defect, { progressPosition });
         await target.open();
+        // With no unrelated route left, premature unroute can resume a held
+        // request and hide the assertion failure behind a cleanup error.
+        await page.unrouteAll();
         const settledRequests = [];
         const recordSettlement = (refresh) => ({
           ...refresh,
