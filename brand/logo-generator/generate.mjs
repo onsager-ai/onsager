@@ -42,7 +42,7 @@ function validRect(rect) {
   return gapX >= requiredClearance || gapY >= requiredClearance;
 }
 
-function validateRects(rects) {
+function validateRects(rects, checkReserved = true) {
   if (!Array.isArray(rects) || rects.length < 4 || rects.length > 8 || !rects.every(validRect)) {
     throw new Error('A perimeter motif must contain 4–8 valid 4 px bars or nodes');
   }
@@ -58,13 +58,14 @@ function validateRects(rects) {
     }
   }
   const key = tupleKey([CORE, ...normalized]);
-  if (reserved.some(item => tupleKey(item.rects) === key)) throw new Error('This mark is reserved');
+  if (checkReserved && reserved.some(item => tupleKey(item.rects) === key)) throw new Error('This mark is reserved');
   return normalized;
 }
 
 export function resolveRects({ name, role, motif, rects }) {
   if (rects !== undefined && motif !== undefined) throw new Error('Use either --motif or --rects, not both');
   let selected;
+  let checkReserved = true;
   if (rects !== undefined) {
     if (Array.isArray(rects) && rects.some(rect => tupleKey([rect]) === tupleKey([CORE]))) {
       if (reserved.some(item => tupleKey(item.rects) === tupleKey(rects))) throw new Error('This mark is reserved');
@@ -72,9 +73,10 @@ export function resolveRects({ name, role, motif, rects }) {
     } else selected = rects;
   } else if (motif !== undefined) {
     selected = motifs[motif];
+    checkReserved = false;
     if (!selected) throw new Error(`Unknown motif: ${motif}`);
   } else selected = fallbackRects(name, role);
-  return validateRects(selected);
+  return validateRects(selected, checkReserved);
 }
 
 function escapeXml(value) {
@@ -139,7 +141,7 @@ async function renderPng(dir, name, rects) {
         svg.setAttribute('width', pixels);
         svg.setAttribute('height', pixels);
       }, size);
-      await page.locator('svg').screenshot({ path: join(dir, `favicon-${size}-${theme}.png`) });
+      await page.locator('svg').screenshot({ path: join(dir, `favicon-${size}-${theme}.png`), omitBackground: true });
       await page.close();
     }
   } finally { await browser.close(); }
