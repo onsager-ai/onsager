@@ -22,6 +22,7 @@
     {"consumer": "Semon", "owner": "T3", "operation": "read", "mechanism": "raw ingest", "target": "telemetry"},
     {"consumer": "Semon", "owner": "GitHub", "operation": "read", "mechanism": "http", "target": "repository monitoring"},
     {"consumer": "Semon", "owner": "GitHub", "operation": "read", "mechanism": "owner cli", "target": "repository monitoring"},
-    {"consumer": "Semon", "owner": "Magpie", "operation": "read", "mechanism": "http", "target": "billing and quotas"}
+    {"consumer": "Semon", "owner": "Magpie", "operation": "read", "mechanism": "http", "target": "billing and quotas"},
+    {"consumer": "awb-sync", "owner": "Ostrom", "operation": "read", "mechanism": "owner cli", "target": "roster snapshot"}
   ]
 }
