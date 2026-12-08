@@ -236,13 +236,13 @@ for (const engine of [chromium, webkit]) {
 
     ownerCase('block information regex reasons require visible alphanumeric text and search the full text', async (page) => {
       await page.setContent(`<style>.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); clip-path:inset(50%); }
-        .transparent { opacity:0 }</style><main>
+        .transparent { opacity:0 } .long { font: 12px/16px sans-serif }</style><main>
         <p class="missing">Spend unavailable.</p>
         <p class="hidden">Spend unavailable <span class="transparent">Late billing sync</span></p>
         <p class="display-hidden">Spend unavailable <span hidden>Late billing sync</span></p>
         <p class="sr">Spend unavailable <span class="sr-only">Late billing sync</span></p>
         <p class="punctuation">Spend unavailable <span>!!!</span></p>
-        <p class="long">Spend unavailable ${'x'.repeat(190)} Late billing sync</p>
+        <p class="long">Spend unavailable ${'little '.repeat(28)}Late billing sync</p>
       </main>`);
       const run = (selector, reason, required = false) => checkBlockInformation(page, {
         states: [{ id: selector, selector: `.${selector}`, state: 'unavailable', maxHeight: 48, reason, required }],
@@ -260,11 +260,12 @@ for (const engine of [chromium, webkit]) {
       const metrics = await checkBlockInformation(page, { metrics: [{ key: 'requests', selector: '.metric', required: true }] });
       assert.deepEqual(metrics.findings, []);
       assert.equal(metrics.observations[0].blocks.length, 1);
-      await page.evaluate(() => history.replaceState(null, '', '/report?range=7d#totals'));
+      await page.route('https://example.test/**', (route) => route.fulfill({ contentType: 'text/html', body: '<main></main>' }));
+      await page.goto('https://example.test/report?range=7d#totals');
       assert.equal((await checkBlockInformation(page, {})).route, '/report?range=7d#totals');
     });
 
-    test('runBlockInformation rejects empty cases and preserves prior nonzero exit code on success', async () => {
+    test('runBlockInformation rejects empty cases and preserves prior nonzero exit codes', async () => {
       await assert.rejects(runBlockInformation({}, []), /At least one block information case/);
       const prior = process.exitCode;
       const fakeBrowser = {
@@ -273,7 +274,9 @@ for (const engine of [chromium, webkit]) {
             async newPage() {
               return {
                 async goto() { return { ok: () => true }; },
-                locator() { return { waitFor: async () => {} }; },
+                locator() {
+                  return { waitFor: async () => {}, and() { return this; }, evaluateAll: async () => [] };
+                },
                 async close() {},
                 url: () => 'https://example.test/ok',
                 viewportSize: () => ({ width: 390, height: 800 }),
@@ -288,6 +291,19 @@ for (const engine of [chromium, webkit]) {
         const results = await runBlockInformation(fakeBrowser, [{ url: 'https://example.test/ok', ready: 'body' }]);
         assert.equal(results.length, 1);
         assert.equal(process.exitCode, 7);
+
+        const failingCase = {
+          url: 'https://example.test/ok',
+          ready: 'body',
+          metrics: [{ key: 'requests', selector: '.absent', required: true }],
+        };
+        const [failed] = await runBlockInformation(fakeBrowser, [failingCase]);
+        assert.deepEqual(failed.findings.map(({ code }) => code), ['required-binding-missing']);
+        assert.equal(process.exitCode, 7);
+
+        process.exitCode = 0;
+        await runBlockInformation(fakeBrowser, [failingCase]);
+        assert.equal(process.exitCode, 1);
       } finally {
         process.exitCode = prior;
       }

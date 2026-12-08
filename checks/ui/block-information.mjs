@@ -103,7 +103,7 @@ export async function runBlockInformation(browserType, cases) {
       }
     }
     console.log(JSON.stringify(results));
-    if (results.some(({ findings }) => findings.length > 0)) process.exitCode = 1;
+    if (results.some(({ findings }) => findings.length > 0)) process.exitCode ||= 1;
     return results;
   } finally {
     await browser.close();
