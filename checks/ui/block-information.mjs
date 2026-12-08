@@ -30,8 +30,10 @@ export async function checkBlockInformation(page, { states = [], metrics = [] })
       if (!evidence) continue;
 
       const card = fullCard ? await block.evaluate((el, css) => el.matches(css), fullCard) : false;
-      const explanation = reason ? (await visible(block, reason).evaluateAll(snapshot))
-        .map(({ text }) => text).filter((text) => /[\p{L}\p{N}]/u.test(text)).join(' ') : '';
+      const explanation = reason instanceof RegExp
+        ? evidence.text.match(reason)?.[0] ?? ''
+        : reason ? (await visible(block, reason).evaluateAll(snapshot))
+          .map(({ text }) => text).filter((text) => /[\p{L}\p{N}]/u.test(text)).join(' ') : '';
       captured.push({ ...evidence, card, ...(state === 'unavailable' && { reason: explanation }) });
       if (card || evidence.height > maxHeight) {
         findings.push({ code: 'status-needs-compact-row', id, selector, state, maxHeight, card, ...evidence });

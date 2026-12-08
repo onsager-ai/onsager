@@ -185,6 +185,8 @@ for (const engine of [chromium, webkit]) {
         { id: 'checks-ok', selector: '.ok', state: 'ok', maxHeight: 48, required: true },
         { id: 'delivery-unavailable', selector: '.unavailable', state: 'unavailable', maxHeight: 48,
           reason: '.reason', required: true },
+        { id: 'inline-reason', selector: '.inline-reason', state: 'unavailable', maxHeight: 48,
+          reason: /Sync was paused/, required: true },
       ],
       metrics: [
         { key: 'PRs/all/today', selector: '.today-prs', required: true },
@@ -204,6 +206,7 @@ for (const engine of [chromium, webkit]) {
               <div class="unavailable ${broken ? 'tall' : ''}">Spend unavailable
                 <span class="reason">Billing sync is late</span></div>
               ${broken ? '<p class="unavailable">Spend unavailable <span class="reason" hidden>hidden explanation</span></p>' : ''}
+              <p class="inline-reason">Delivery unavailable. Sync was paused.</p>
               <section class="card tall"><h2>Attention</h2><a href="#decision">Approve the release</a></section>
               <p class="today-prs">3 merged PRs today</p>
               ${broken ? '<p class="today-prs">Today: 3 PRs landed</p>' : ''}
