@@ -83,11 +83,19 @@ function escapeXml(value) {
 
 function svgFor(name, rects, theme) {
   const label = escapeXml(name);
-  const style = theme === 'auto'
-    ? `<style>:root{color:${LIGHT}}@media(prefers-color-scheme:dark){:root{color:${DARK}}}</style>`
+  const squarePerimeter = rects.every(([, , width, height]) => width === 4 && height === 4);
+  const colorStyle = theme === 'auto'
+    ? `:root{color:${LIGHT}}@media(prefers-color-scheme:dark){:root{color:${DARK}}}`
+    : '';
+  const style = colorStyle || squarePerimeter
+    ? `<style>${colorStyle}${squarePerimeter ? 'g>rect:not(:first-child){width:4;height:4}' : ''}</style>`
     : '';
   const fill = theme === 'auto' || theme === 'currentColor' ? 'currentColor' : theme === 'dark' ? DARK : LIGHT;
-  const geometry = [CORE, ...rects].map(([x, y, width, height]) => `<rect x="${x}" y="${y}" width="${width}" height="${height}"/>`).join('');
+  const geometry = [CORE, ...rects].map(([x, y, width, height], index) =>
+    squarePerimeter && index > 0
+      ? `<rect x="${x}" y="${y}"/>`
+      : `<rect x="${x}" y="${y}" width="${width}" height="${height}"/>`
+  ).join('');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-label="${label}">${style}<g fill="${fill}">${geometry}</g></svg>`;
   if (Buffer.byteLength(svg, 'utf8') > 550) throw new Error('Generated SVG exceeds 550 bytes');
   return svg;

@@ -30,7 +30,8 @@ function validateSvg(svg, theme) {
   } else if (theme === 'currentColor') assert.match(svg, /<g fill="currentColor">/u);
   else assert.match(svg, new RegExp(`<g fill="${theme === 'dark' ? '#f2f2f2' : '#111111'}">`, 'u'));
   execFileSync('python3', ['-c', 'import sys,xml.etree.ElementTree as E; E.fromstring(sys.stdin.read())'], { input: svg });
-  const rects = [...svg.matchAll(/<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"\/>/gu)].map(match => match.slice(1).map(Number));
+  const rects = [...svg.matchAll(/<rect x="(\d+)" y="(\d+)"(?: width="(\d+)" height="(\d+)")?\/>/gu)]
+    .map(match => [Number(match[1]), Number(match[2]), Number(match[3] ?? 4), Number(match[4] ?? 4)]);
   assert.ok(rects.some(rect => JSON.stringify(rect) === JSON.stringify(CORE)));
   assert.ok(rects.length >= 5 && rects.length <= 9);
   for (const [x, y, width, height] of rects.slice(1)) {
@@ -63,8 +64,8 @@ for (const fixture of referenceFixtures) {
   const svg = generate({ name: fixture.name, motif: fixture.name });
   validateSvg(svg, 'auto');
   assert.match(svg, new RegExp(`viewBox="${fixture.viewBox}"`, 'u'));
-  const actualRects = [...svg.matchAll(/<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"\/>/gu)]
-    .map(match => match.slice(1).map(Number));
+  const actualRects = [...svg.matchAll(/<rect x="(\d+)" y="(\d+)"(?: width="(\d+)" height="(\d+)")?\/>/gu)]
+    .map(match => [Number(match[1]), Number(match[2]), Number(match[3] ?? 4), Number(match[4] ?? 4)]);
   const sortRects = rects => [...rects].sort((a, b) => {
     for (let i = 0; i < 4; i++) if (a[i] !== b[i]) return a[i] - b[i];
     return 0;
@@ -83,7 +84,8 @@ for (const rects of fallback) {
 for (const item of reserved) {
   assert.throws(() => generate({ name: 'Custom', rects: item.rects }), /reserved/u, item.name);
   const fallbackSvg = generate({ name: item.name });
-  const fallbackGeometry = [...fallbackSvg.matchAll(/<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"\/>/gu)].map(match => match.slice(1).map(Number));
+  const fallbackGeometry = [...fallbackSvg.matchAll(/<rect x="(\d+)" y="(\d+)"(?: width="(\d+)" height="(\d+)")?\/>/gu)]
+    .map(match => [Number(match[1]), Number(match[2]), Number(match[3] ?? 4), Number(match[4] ?? 4)]);
   assert.ok(!reservedSignatures.has(signature(fallbackGeometry)), item.name);
 }
 assert.throws(() => generate({ name: 'Bad theme', theme: 'blue' }), /Theme/u);
