@@ -7,7 +7,7 @@ import { CORE, fallback, generate, generateManifest, motifs, renderSvgForPng, re
 
 assert.equal(fallback.length, 32);
 assert.equal(new Set(fallback.map(rects => JSON.stringify(rects))).size, fallback.length);
-assert.equal(reserved.length, 10);
+assert.equal(reserved.length, 13);
 const signature = rects => JSON.stringify([...rects].map(rect => [...rect]).sort((a, b) => {
   for (let i = 0; i < 4; i++) if (a[i] !== b[i]) return a[i] - b[i];
   return 0;
