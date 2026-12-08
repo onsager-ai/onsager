@@ -60,8 +60,8 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
   **Why** — People can read the full purpose of an item on a phone without opening it or guessing.
 - **UI-19 — No internal IDs or jargon in owner text.** Keep internal IDs, commit hashes, hostnames, agent or worker jargon, and raw schema tags out of owner-facing text.\
   **Why** — Plain language keeps phone views easy to scan and act on.
-- **UI-20 — Target, comparison, due date, and freshness on every metric.** Pair every metric with its target or comparison baseline, its due date where applicable, and its freshness age. Show unscored metrics explicitly as “`not measured yet: <owner> measuring by <date>`”, and use color only for state against the target.\
-  **Why** — People can judge a number's meaning and freshness quickly on a phone.
+- **UI-20 — Target, comparison, due date, and freshness on every metric.** Pair every metric with its target or comparison baseline, its due date where applicable, and its freshness age. Show unscored metrics explicitly as “`not measured yet: <owner> measuring by <date>`”, and use color only for state against the target. Use the viewer’s configured timezone (falling back to the browser timezone when the viewer has no configured timezone) for Today and Yesterday, calendar boundaries, chart bins and labels, and displayed dates and as-of times. Compare partial periods through the same local time of day in that zone, such as today through 08:05 compared with yesterday through 08:05. Preserve the calendar day of date-only values such as due dates. Keep UTC timestamps in APIs and storage and retain exact UTC in diagnostic tooltips where provided. Omit raw UTC timestamps and the `Z` suffix from ordinary visible text. Apply the [viewer-local time check](#viewer-local-time-check) to affected views.\
+  **Why** — People can judge a number’s meaning and freshness and compare partial days on the calendar they use.
 - **UI-21 — Separate product pages from repository contributor docs.** Owner- and public-facing routes render dedicated product views, never raw repository `README.md`, pull-request instructions, or contributor file-path workflows such as `TEMPLATE.md` and repo-relative paths. Verify with an HTML/DOM gate that forbids contributor-workflow strings on owner- and public-facing routes.\
   **Why** — People can use a product page without being sent into repository work.
 - **UI-22 — Reflow wide tables on phones.** At `≤ 520 px`, tables with `≥ 3` columns on index and report pages reflow into stacked blocks or cards instead of trapping readers in cramped horizontal scroll boxes. A narrow opt-out is allowed only for explicit matrix or code tables. Verify at `360` and `390 px` with Playwright, asserting tables and their scroll wrappers (e.g., `.table-wrap`) have `scrollWidth <= clientWidth`.\
@@ -71,6 +71,23 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
 - **UI-24 — Never sum different units; every ratio names its unit.** Never add counts of different kinds of work (such as completed goals and merged PRs) into one combined total, chart series, or denominator. Display each unit separately (separate figures or separate chart series), and name the denominator unit explicitly on every ratio (for example “Cost per goal done” or “Interactions per merged PR”, never “Cost / unit” or “Interactions / unit”). Verify with an automated test that fails if distinct work units are summed or an unlabeled per-unit ratio is rendered.\
   **Why** — Mixing different units hides real progress and makes trends and costs misleading at a glance on a phone.
 
+### Viewer-local time check
+
+1. Set the viewer timezone to `Asia/Shanghai` via browser emulation. Use the viewer setting if the app provides one. Fix the clock and the as-of instant at `2026-12-08T00:05:00Z` (Dec 8, 08:05 local) and load these UTC events through the normal data path.
+
+   | Event timestamp (UTC) | Value | Shanghai calendar date and time |
+   | --- | ---: | --- |
+   | `2026-12-07T00:04:00Z` | 16 | Dec 7, 08:04 |
+   | `2026-12-07T00:06:00Z` | 32 | Dec 7, 08:06 |
+   | `2026-12-07T15:59:00Z` | 1 | Dec 7, 23:59 |
+   | `2026-12-07T16:01:00Z` | 2 | Dec 8, 00:01 |
+   | `2026-12-07T23:59:00Z` | 4 | Dec 8, 07:59 |
+   | `2026-12-08T00:01:00Z` | 8 | Dec 8, 08:01 |
+
+2. Verify the daily chart labels and totals and the Today and Yesterday ranges. Today is Dec 8 and totals 14. The full Dec 7 bin totals 49. The comparison with yesterday through 08:05 local uses a cutoff of `2026-12-07T00:05:00Z`, so its total is 16. The events around Shanghai midnight belong to different bins, and the events around UTC midnight share the Dec 8 bin.
+3. Inspect the visible chart labels, event timestamps and as-of label. The as-of value displays Dec 8, 08:05 in the viewer’s locale. Ordinary timestamps omit `Z` and raw UTC values. An existing diagnostic tooltip for that instant still shows exact UTC (`2026-12-08T00:05:00Z` or its explicitly UTC equivalent). API and stored instants stay in UTC. A civil date-only value such as `2026-12-08` continues to mean Dec 8.
+4. Repeat with the browser set to `America/Los_Angeles` and the viewer setting cleared. The same instant now displays Dec 7, 16:05 and Today is Dec 7 with a total of 15. The civil date-only value still means Dec 8. Where a viewer setting exists, reselect Shanghai with the browser still in Los Angeles and confirm the Shanghai results return.
+
 ### Public Bilingual (`zh`) Pattern
 
 Use English as the default at `/...` with `<html lang="en-US">` and mirrored Chinese pages at `/zh/...` with `<html lang="zh-CN">`. Add bidirectional `hreflang="en"`, `hreflang="zh-Hans"`, and `hreflang="x-default"` links, and do not auto-redirect based on `Accept-Language`. Provide a native `English` / `中文` switch without flags: resolve the URL first, then use `localStorage` in `try/catch` as in UI-07. Keep the switch at the topbar right on desktop and fold it into the mobile overflow menu at `≤ 720 px` per UI-02. Mark unavailable translations with a quiet plain or outline `English only` / `仅英文` label, never a filled badge, and set fallback items to `lang="en"`. Chinese pages use the shared `--onsager-font-sans` CJK fallbacks and `:lang(zh)` prose styling with `line-height: 1.7` at 390 px.
@@ -79,7 +96,7 @@ Use English as the default at `/...` with `<html lang="en-US">` and mirrored Chi
 
 For every UX defect found by the owner, QA, a reviewer, or any lane, ship all three in the same batch.
 
-- Add a numbered rule to this catalog and give it a one-line **Why** grounded in mobile comfort.
+- Update the applicable numbered rule or add one when needed. Give it a one-line **Why** grounded in mobile comfort.
 - Add an automated check in the product repository that enforces the rule.
 - Cite the rule ID in the PR.
 
