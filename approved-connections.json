@@ -3,7 +3,7 @@
     "1": ["T3", "GitHub", "Magpie", "Alertmanager"],
     "2": ["Semon", "Duhem", "Tolmap", "Kirzner"],
     "3": ["Ostrom"],
-    "4": ["Hayek", "Ostrom UI and digest", "budget-alerts", "AWB contact list"]
+    "4": ["Hayek", "Ostrom UI and digest", "budget-alerts", "AWB contact list", "AWB roster sync"]
   },
   "connections": [
     {"consumer": "Ostrom", "owner": "Semon", "operation": "read", "mechanism": "http", "target": "spend v2"},
@@ -22,6 +22,7 @@
     {"consumer": "Semon", "owner": "T3", "operation": "read", "mechanism": "raw ingest", "target": "telemetry"},
     {"consumer": "Semon", "owner": "GitHub", "operation": "read", "mechanism": "http", "target": "repository monitoring"},
     {"consumer": "Semon", "owner": "GitHub", "operation": "read", "mechanism": "owner cli", "target": "repository monitoring"},
-    {"consumer": "Semon", "owner": "Magpie", "operation": "read", "mechanism": "http", "target": "billing and quotas"}
+    {"consumer": "Semon", "owner": "Magpie", "operation": "read", "mechanism": "http", "target": "billing and quotas"},
+    {"consumer": "AWB roster sync", "owner": "Ostrom", "operation": "read", "mechanism": "owner cli", "target": "roster snapshot"}
   ]
 }
