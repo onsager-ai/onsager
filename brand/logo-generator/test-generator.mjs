@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CORE, fallback, generate, generateManifest, motifs, resolveRects, reserved } from './generate.mjs';
+import { CORE, fallback, generate, generateManifest, motifs, renderSvgForPng, resolveRects, reserved } from './generate.mjs';
 
 assert.equal(fallback.length, 32);
 assert.equal(new Set(fallback.map(rects => JSON.stringify(rects))).size, fallback.length);
@@ -18,6 +18,10 @@ assert.deepEqual(Object.keys(motifs), ['radial-hub', 'relay-bus', 'keystone-arch
 
 function validateSvg(svg, theme) {
   assert.ok(Buffer.byteLength(svg, 'utf8') <= 550);
+  const rootTag = svg.match(/^<svg\b([^>]*)>/u)?.[1];
+  assert.ok(rootTag, 'SVG must have a root svg element');
+  const rootAttributes = [...rootTag.matchAll(/\s([\w:-]+)="([^"]*)"/gu)];
+  assert.deepEqual(rootAttributes.map(([, key]) => key), ['xmlns', 'viewBox', 'aria-label'], 'SVG root must have only its expected attributes');
   assert.ok(!/<text\b|\brx=|\bstroke=/u.test(svg));
   assert.ok(!/\b(?:width|height)\s*:\s*\d+(?:\.\d+)?\s*(?:;|\})/u.test(svg), 'SVG styles must not use unitless width or height');
   assert.match(svg, /viewBox="0 0 32 32"/u);
@@ -31,13 +35,21 @@ function validateSvg(svg, theme) {
   } else if (theme === 'currentColor') assert.match(svg, /<g fill="currentColor">/u);
   else assert.match(svg, new RegExp(`<g fill="${theme === 'dark' ? '#f2f2f2' : '#111111'}">`, 'u'));
   execFileSync('python3', ['-c', 'import sys,xml.etree.ElementTree as E; E.fromstring(sys.stdin.read())'], { input: svg });
+  assert.deepEqual([...svg.matchAll(/<(?!\/?(?:svg|style|g)\b|rect\b|path\b)[^>]+>/gu)].map(match => match[0]), [], 'SVG must not contain unexpected elements');
   const rectTags = [...svg.matchAll(/<rect\b[^>]*\/>/gu)].map(match => match[0]);
+  assert.equal((svg.match(/<rect\b/gu) ?? []).length, rectTags.length, 'all rect elements must be self-closing');
   const rects = rectTags.map(tag => {
-    const attributes = Object.fromEntries([...tag.matchAll(/\b(x|y|width|height)="(\d+)"/gu)].map(match => [match[1], Number(match[2])]));
+    const attributes = Object.fromEntries([...tag.matchAll(/\s(x|y|width|height)="(\d+)"/gu)].map(match => [match[1], Number(match[2])]));
     for (const attribute of ['x', 'y', 'width', 'height']) assert.ok(attribute in attributes, `rect must specify ${attribute}: ${tag}`);
     return [attributes.x, attributes.y, attributes.width, attributes.height];
   });
-  const paths = [...svg.matchAll(/<path d="([^"]+)"\/>/gu)].map(match => match[1]);
+  const pathTags = [...svg.matchAll(/<path\b[^>]*\/>/gu)].map(match => match[0]);
+  assert.equal((svg.match(/<path\b/gu) ?? []).length, pathTags.length, 'all path elements must be self-closing');
+  const paths = pathTags.map(tag => {
+    const attributes = [...tag.matchAll(/\s([\w:-]+)="([^"]*)"/gu)];
+    assert.deepEqual(attributes.map(([, key]) => key), ['d'], 'path must have only a d attribute');
+    return attributes[0][2];
+  });
   const pathRects = paths.flatMap(path => {
     const commands = [...path.matchAll(/M(\d+) (\d+)h4v4h-4z/gu)];
     assert.equal(commands.map(command => command[0]).join(''), path, 'path must contain only explicit fallback 4×4 squares');
@@ -58,6 +70,9 @@ function validateSvg(svg, theme) {
     assert.ok(gapX >= requiredClearance || gapY >= requiredClearance);
   }
 }
+
+assert.throws(() => validateSvg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-label="ok" data-width="4"><g fill="currentColor"><rect x="11" y="11" width="10" height="10"/><rect x="2" y="2" width="4" height="4"/><rect x="2" y="26" width="4" height="4"/><rect x="26" y="2" width="4" height="4"/><rect x="26" y="26" width="4" height="4"/></g></svg>', 'currentColor'));
+assert.throws(() => validateSvg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><g fill="currentColor"><rect x="11" y="11" width="10" height="10"/><rect x="2" y="2" width="4" height="4"/><rect x="2" y="26" width="4" height="4"/><rect x="26" y="2" width="4" height="4"/><rect x="26" y="26" width="4" height="4"/><path d="M2 14h4v4h-4z"/><path d="M2 14h4v4h-4z"/></g></svg>', 'currentColor'));
 
 const base = resolveRects({ name: 'Atlas' });
 assert.deepEqual(base, resolveRects({ name: ' atlas ' }));
@@ -99,17 +114,28 @@ for (const [fallbackIndex, rects] of fallback.entries()) {
     validateSvg(svg, theme);
     assert.ok(Buffer.byteLength(svg, 'utf8') <= 550);
     const path = svg.match(/<path d="([^"]+)"\/>/u)?.[1];
-    assert.ok(path, `${theme} fallback must use explicit SVG path geometry`);
-    const actualPerimeter = [...path.matchAll(/M(\d+) (\d+)h4v4h-4z/gu)].map(([, x, y]) => [Number(x), Number(y), 4, 4]);
-    assert.deepEqual(actualPerimeter.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3]), [...rects].sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3]), `${theme} exact fallback perimeter`);
-    assert.deepEqual([...svg.matchAll(/<rect\b[^>]*\/>/gu)].map(match => {
+    if (path) {
+      const actualPerimeter = [...path.matchAll(/M(\d+) (\d+)h4v4h-4z/gu)].map(([, x, y]) => [Number(x), Number(y), 4, 4]);
+      assert.deepEqual(actualPerimeter.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3]), [...rects].sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3]), `${theme} exact fallback perimeter`);
+      assert.deepEqual([...svg.matchAll(/<rect\b[^>]*\/>/gu)].map(match => {
+        const attrs = Object.fromEntries([...match[0].matchAll(/\s(x|y|width|height)="(\d+)"/gu)].map(attribute => [attribute[1], Number(attribute[2])]));
+        return [attrs.x, attrs.y, attrs.width, attrs.height];
+      }), [CORE], `${theme} exact fallback core`);
+    } else assert.deepEqual([...svg.matchAll(/<rect\b[^>]*\/>/gu)].map(match => {
       const attrs = Object.fromEntries([...match[0].matchAll(/\b(x|y|width|height)="(\d+)"/gu)].map(attribute => [attribute[1], Number(attribute[2])]));
       return [attrs.x, attrs.y, attrs.width, attrs.height];
-    }), [CORE], `${theme} exact fallback core`);
+    }), [CORE, ...rects], `${theme} exact fallback rectangles`);
   }
   assert.deepEqual(resolveRects({ name }), rects);
   assert.ok(!reservedSignatures.has(signature([CORE, ...rects])));
 }
+const fallbackZeroCustom = generate({ name: 'Atlas', rects: fallback[0], theme: 'auto' });
+validateSvg(fallbackZeroCustom, 'auto');
+assert.ok(fallbackZeroCustom.includes(`<path d="${fallback[0].map(([x, y]) => `M${x} ${y}h4v4h-4z`).join('')}"/>`));
+assert.equal(Buffer.byteLength(fallbackZeroCustom, 'utf8') <= 550, true);
+const pngLongName = renderSvgForPng('a'.repeat(80), fallback.find(rects => rects.length === 8), 'light');
+validateSvg(pngLongName, 'light');
+assert.ok(pngLongName.includes('<path d='));
 for (const item of reserved) {
   assert.throws(() => generate({ name: 'Custom', rects: item.rects }), /reserved/u, item.name);
   const fallbackSvg = generate({ name: item.name });

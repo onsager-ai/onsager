@@ -81,7 +81,17 @@ function escapeXml(value) {
   return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;');
 }
 
-function svgFor(name, rects, theme, fallbackMark = false) {
+function perimeterGeometry(rects, compact = false) {
+  return compact
+    ? `<path d="${rects.map(([x, y]) => `M${x} ${y}h4v4h-4z`).join('')}"/>`
+    : rects.map(([x, y, width, height]) => `<rect x="${x}" y="${y}" width="${width}" height="${height}"/>`).join('');
+}
+
+export function renderSvgForPng(name, rects, theme) {
+  return svgFor(name, rects, theme);
+}
+
+function svgFor(name, rects, theme) {
   const label = escapeXml(name);
   const colorStyle = theme === 'auto'
     ? `:root{color:${LIGHT}}@media(prefers-color-scheme:dark){:root{color:${DARK}}}`
@@ -89,11 +99,9 @@ function svgFor(name, rects, theme, fallbackMark = false) {
   const style = colorStyle ? `<style>${colorStyle}</style>` : '';
   const fill = theme === 'auto' || theme === 'currentColor' ? 'currentColor' : theme === 'dark' ? DARK : LIGHT;
   const core = `<rect x="${CORE[0]}" y="${CORE[1]}" width="${CORE[2]}" height="${CORE[3]}"/>`;
-  const perimeter = fallbackMark
-    ? `<path d="${rects.map(([x, y]) => `M${x} ${y}h4v4h-4z`).join('')}"/>`
-    : rects.map(([x, y, width, height]) => `<rect x="${x}" y="${y}" width="${width}" height="${height}"/>`).join('');
-  const geometry = core + perimeter;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-label="${label}">${style}<g fill="${fill}">${geometry}</g></svg>`;
+  const render = compact => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-label="${label}">${style}<g fill="${fill}">${core}${perimeterGeometry(rects, compact)}</g></svg>`;
+  let svg = render(false);
+  if (Buffer.byteLength(svg, 'utf8') > 550 && !reserved.some(item => tupleKey(item.rects) === tupleKey([CORE, ...rects]))) svg = render(true);
   if (Buffer.byteLength(svg, 'utf8') > 550) throw new Error('Generated SVG exceeds 550 bytes');
   return svg;
 }
