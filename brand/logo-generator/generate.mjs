@@ -42,7 +42,7 @@ function validRect(rect) {
   return gapX >= requiredClearance || gapY >= requiredClearance;
 }
 
-function validateRects(rects, checkReserved = true) {
+function validateRects(rects, name) {
   if (!Array.isArray(rects) || rects.length < 4 || rects.length > 8 || !rects.every(validRect)) {
     throw new Error('A perimeter motif must contain 4–8 valid 4 px bars or nodes');
   }
@@ -58,25 +58,20 @@ function validateRects(rects, checkReserved = true) {
     }
   }
   const key = tupleKey([CORE, ...normalized]);
-  if (checkReserved && reserved.some(item => tupleKey(item.rects) === key)) throw new Error('This mark is reserved');
+  if (reserved.some(item => tupleKey(item.rects) === key && normalizeName(item.name) !== normalizeName(name))) throw new Error('This mark is reserved');
   return normalized;
 }
 
 export function resolveRects({ name, role, motif, rects }) {
   if (rects !== undefined && motif !== undefined) throw new Error('Use either --motif or --rects, not both');
   let selected;
-  let checkReserved = true;
   if (rects !== undefined) {
-    if (Array.isArray(rects) && rects.some(rect => tupleKey([rect]) === tupleKey([CORE]))) {
-      if (reserved.some(item => tupleKey(item.rects) === tupleKey(rects))) throw new Error('This mark is reserved');
-      selected = rects.filter(rect => tupleKey([rect]) !== tupleKey([CORE]));
-    } else selected = rects;
+    selected = Array.isArray(rects) ? rects.filter(rect => tupleKey([rect]) !== tupleKey([CORE])) : rects;
   } else if (motif !== undefined) {
     selected = motifs[motif];
-    checkReserved = false;
     if (!selected) throw new Error(`Unknown motif: ${motif}`);
   } else selected = fallbackRects(name, role);
-  return validateRects(selected, checkReserved);
+  return validateRects(selected, name);
 }
 
 function escapeXml(value) {

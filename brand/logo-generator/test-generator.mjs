@@ -91,14 +91,25 @@ assert.equal(generate({ name: 'Atlas' }), generate({ name: 'Atlas' }));
 for (const theme of ['auto', 'light', 'dark', 'currentColor']) validateSvg(generate({ name: 'Atlas', theme }), theme);
 
 for (const [name, rects] of Object.entries(motifs)) {
-  const svg = generate({ name, motif: name });
+  const ownerName = name === 'radial-hub' ? 'Follett' : name === 'cantilever-pavilion' ? 'Brooks' : name;
+  if (['radial-hub', 'cantilever-pavilion'].includes(name)) {
+    assert.throws(() => generate({ name: 'NewLane', motif: name }), /reserved/u);
+    assert.doesNotThrow(() => generate({ name: ownerName, motif: name }));
+  }
+  const svg = generate({ name: ownerName, motif: name });
   validateSvg(svg, 'auto');
-  assert.equal(svg, generate({ name, motif: name }));
-  assert.doesNotThrow(() => resolveRects({ name, motif: name }));
-  assert.ok(!reservedSignatures.has(signature([CORE, ...resolveRects({ name, motif: name })])) || ['radial-hub', 'cantilever-pavilion'].includes(name));
+  assert.equal(svg, generate({ name: ownerName, motif: name }));
+  assert.doesNotThrow(() => resolveRects({ name: ownerName, motif: name }));
+  if (!['radial-hub', 'cantilever-pavilion'].includes(name)) {
+    assert.ok(!reservedSignatures.has(signature([CORE, ...rects])));
+    assert.doesNotThrow(() => resolveRects({ name, rects }));
+  }
 }
+assert.doesNotThrow(() => generate({ name: '  fOLLETT ', motif: 'radial-hub' }));
+assert.doesNotThrow(() => generate({ name: 'Brooks', motif: 'cantilever-pavilion' }));
 for (const fixture of referenceFixtures) {
-  const svg = generate({ name: fixture.name, motif: fixture.name });
+  const ownerName = fixture.name === 'radial-hub' ? 'Follett' : 'Brooks';
+  const svg = generate({ name: ownerName, motif: fixture.name });
   validateSvg(svg, 'auto');
   assert.match(svg, new RegExp(`viewBox="${fixture.viewBox}"`, 'u'));
   const actualRects = [...svg.matchAll(/<rect\b[^>]*\/>/gu)].map(match => {
@@ -156,6 +167,8 @@ validateSvg(pngLongName, 'light');
 assert.ok(pngLongName.includes('<path d='));
 for (const item of reserved) {
   assert.throws(() => generate({ name: 'Custom', rects: item.rects }), /reserved/u, item.name);
+  assert.throws(() => generate({ name: 'Custom', rects: item.rects.filter(rect => JSON.stringify(rect) !== JSON.stringify(CORE)) }), /reserved/u, `${item.name} perimeter only`);
+  assert.doesNotThrow(() => generate({ name: item.name, rects: item.rects }));
   const fallbackSvg = generate({ name: item.name });
   const fallbackGeometry = [...fallbackSvg.matchAll(/<rect\b[^>]*\/>/gu)].map(match => {
     const attributes = Object.fromEntries([...match[0].matchAll(/\b(x|y|width|height)="(\d+)"/gu)].map(attribute => [attribute[1], Number(attribute[2])]));
@@ -174,7 +187,7 @@ assert.throws(() => generate({ name: 'Bad rects', rects: [[2, 2, 4, 4]] }), /4â€
 const temp = await mkdtemp(join(tmpdir(), 'onsager-marks-'));
 try {
   const manifest = join(temp, 'manifest.jsonl');
-  await writeFile(manifest, '{"name":"One","motif":"radial-hub"}\n{"name":"Two","role":"sample"}\n');
+  await writeFile(manifest, '{"name":"One","motif":"relay-bus"}\n{"name":"Two","role":"sample"}\n');
   await generateManifest(manifest, { out: join(temp, 'out') });
   assert.ok((await readFile(join(temp, 'out', 'one', 'logo.svg'), 'utf8')).includes('currentColor'));
   assert.ok((await readFile(join(temp, 'out', 'two', 'logo.svg'), 'utf8')).includes('currentColor'));
