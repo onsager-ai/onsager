@@ -1,0 +1,136 @@
+const origin = 'https://owner.example.test';
+const valueURL = `${origin}/api/value`;
+const extraURL = `${origin}/api/extra`;
+export const reply = (value) => ({ json: { value } });
+export const announcementTitle = 'Service note';
+export const sentinels = ['**Owner fixture detail**', 'ux-fixture-id-741', 'ops/ux-fixture-741.md'];
+const warning = '<svg data-icon="warning" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 15 14H1Z M8 5v4m0 2v1" fill="none" stroke="currentColor"/></svg>';
+
+function fixture(defect, autoLoad) {
+  const freshness = '<span data-ui-freshness="page">Updated just now</span>';
+  return `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { margin: 0; font: 16px system-ui; }
+    header { display: flex; align-items: center; justify-content: space-between; padding: 4px 12px; }
+    main { padding: 12px; }
+    h1 { margin: 0; font-size: 24px; }
+    #progress { position: absolute; top: 0; inset-inline: 0; height: 2px; background: currentColor; }
+    ${defect === 'moves' ? '#progress { animation: drift 1s linear infinite } @keyframes drift { to { transform: translateX(20px) } }' : ''}
+    [hidden] { display: none; }
+  </style>
+  <header data-ui-topbar>
+    <div id="progress" hidden></div>
+    <h1 data-ui-topbar-slot="title">Overview</h1>
+    ${defect === 'moved-freshness' ? '' : freshness}
+  </header>
+  ${defect === 'moved-freshness' ? freshness : ''}
+  ${defect === 'duplicate-freshness' ? '<p>Updated 4 minutes ago</p>' : ''}
+  <main>
+    <p>Updated 5 minutes ago</p>
+    <time title="Updated 2026-12-08T04:00:00Z">04:00</time>
+    <p id="value"></p><p id="stale" hidden>Stale · the source did not respond</p>
+    <p id="unavailable" hidden>Unavailable</p><p id="extra"></p>
+    <button id="refresh">Refresh</button><button id="refresh-extra">Refresh extra</button>
+    <details id="announcements" ${defect === 'expanded' ? 'open' : ''} ${defect === 'hidden-announcement' ? 'hidden' : ''}>
+      <summary>${announcementTitle}</summary>
+      <p>${defect === 'expanded' ? 'More details' : sentinels.join(' ')}</p>
+    </details>
+    ${defect === 'markdown' ? `<p>${sentinels[0]}</p>` : ''}
+    ${defect === 'id' ? `<button aria-label="${sentinels[1]}">Open</button>` : ''}
+    ${defect === 'file' ? `<p>${sentinels[2]}</p>` : ''}
+    <section id="status">
+      ${defect === 'warning-empty' ? warning : ''}<span>Nothing needs you</span>
+    </section>
+    <button id="attention">Load attention state</button>
+  </main>
+  <script>
+    const defect = ${JSON.stringify(defect)};
+    const value = document.querySelector('#value');
+    const stale = document.querySelector('#stale');
+    const unavailable = document.querySelector('#unavailable');
+    const progress = document.querySelector('#progress');
+    let lastGood;
+    let pending = 0;
+
+    async function refresh(extra = false) {
+      pending++;
+      progress.hidden = defect === 'missing-progress';
+      if (!extra && lastGood !== undefined && ['flash-blank', 'flash-unavailable'].includes(defect)) {
+        value.textContent = defect === 'flash-blank' ? '' : 'Unavailable';
+        await Promise.resolve();
+        value.textContent = lastGood;
+      }
+      if (lastGood === undefined && defect === 'early-unavailable') {
+        unavailable.hidden = false;
+        await Promise.resolve();
+        unavailable.hidden = true;
+      }
+
+      try {
+        const response = await fetch(extra ? '/api/extra' : '/api/value');
+        if (!response.ok) throw new Error('Source did not respond');
+        const data = await response.json();
+        if (extra) {
+          document.querySelector('#extra').textContent = data.value;
+        } else {
+          lastGood = data.value;
+          value.textContent = lastGood;
+          if (defect !== 'stays-stale') stale.hidden = true;
+          unavailable.hidden = true;
+        }
+      } catch {
+        if (lastGood === undefined) {
+          unavailable.hidden = defect === 'missing-unavailable';
+        } else {
+          stale.hidden = defect === 'missing-stale';
+        }
+      } finally {
+        pending--;
+        progress.hidden = pending === 0 || defect === 'first-response-hides-progress';
+      }
+    }
+
+    document.querySelector('#refresh').onclick = () => refresh();
+    document.querySelector('#refresh-extra').onclick = () => refresh(true);
+    document.querySelector('#attention').onclick = () => {
+      document.querySelector('#status').innerHTML =
+        (defect === 'missing-warning' ? '' : ${JSON.stringify(warning)}) + '<span>A decision needs you</span>';
+    };
+    if (${autoLoad}) refresh();
+  </script>`;
+}
+
+export async function ownerFixture(page, defect = '', { autoLoad = false } = {}) {
+  const url = `${origin}/overview`;
+  await page.route(url, (route) => route.fulfill({
+    contentType: 'text/html',
+    body: fixture(defect, autoLoad),
+  }));
+  return {
+    open: () => page.goto(url),
+    value, stale, unavailable, progress,
+    firstValue: '42',
+    recoveredValue: '51',
+    initialReply: reply('42'),
+    recoveryReply: reply('51'),
+    load: { url: valueURL, start: () => page.goto(url) },
+    refresh: { url: valueURL, start: () => page.locator('#refresh').click() },
+    first: {
+      url: valueURL,
+      start: () => page.locator('#refresh').click(),
+      reply: reply('42'),
+      settled: () => page.getByText('42', { exact: true }).waitFor({ state: 'visible' }),
+    },
+    second: {
+      url: extraURL,
+      start: () => page.locator('#refresh-extra').click(),
+      reply: reply('Extra result'),
+      settled: () => page.getByText('Extra result', { exact: true }).waitFor({ state: 'visible' }),
+    },
+  };
+}
+
+const value = '#value';
+const stale = '#stale';
+const unavailable = '#unavailable';
+const progress = '#progress';

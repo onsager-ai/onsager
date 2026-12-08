@@ -1,0 +1,104 @@
+verification: UI-25 page topbar and filter reset
+inputs:
+  pages: { type: array }
+  filters: { type: array }
+criteria:
+  - id: UI-25-ROW
+    description: >-
+      The app uses one shared page topbar across its routes. The page row holds its title,
+      an optional accessible info icon beside it, its primary selectors, and any page-wide
+      freshness label. Metric freshness and secondary controls belong with the content they affect.
+    checks:
+      - id: UI-25-ROW.1
+        description: The page shows its title in the shared row and leaves old action and freshness slots out.
+        steps:
+          - for_each: $inputs.pages
+            max: 128
+            as: page
+            steps:
+              - uses: ui/emulate
+                with: { viewport: { width: $page.width, height: $page.height } }
+              - uses: ui/navigate
+                with: { url: $page.url }
+              - uses: ui/assert-element
+                with: { locator: { css: $page.ready }, expected: visible }
+              - id: title
+                uses: ui/extract
+                with:
+                  locator: { css: '[data-ui-topbar]:visible [data-ui-topbar-slot="title"] [data-ui-label]:visible' }
+                  field: rect
+                  all: true
+              - id: retired
+                uses: ui/extract
+                with:
+                  locator: { css: '[data-ui-topbar] :is([data-ui-action], [data-ui-freshness]:not([data-ui-freshness="page"]), [data-ui-topbar-slot="overflow"]), [data-ui-topbar-overflow]' }
+                  field: rect
+                  all: true
+        assertions:
+          - $steps.title.outputs.count == 1
+          - $steps.retired.outputs.count == 0
+  - id: UI-25-CLEAR
+    description: >-
+      A filter offers a reset only within the control that owns it and only while the filter differs
+      from its default. Clearing restores that filter's default and makes the action disappear.
+    checks:
+      - id: UI-25-CLEAR.1
+        description: Open the filter at its default, change it, clear inside its menu, and check the default again.
+        steps:
+          - for_each: $inputs.filters
+            max: 32
+            as: filter
+            steps:
+              - uses: ui/emulate
+                with: { viewport: { width: $filter.width, height: $filter.height } }
+              - uses: ui/navigate
+                with: { url: $filter.url }
+              - uses: ui/assert-element
+                with: { locator: { css: $filter.ready }, expected: visible }
+              - uses: ui/click
+                with: { locator: { css: $filter.trigger } }
+              - uses: ui/assert-element
+                with: { locator: { css: $filter.menu }, expected: visible }
+              - id: initial_selection
+                uses: ui/extract
+                with: { locator: { css: '$runtime.format("{} {}:visible", $filter.menu, $filter.default_selection)' }, field: text, all: true }
+              - id: initial_clear
+                uses: ui/extract
+                with: { locator: { css: '$runtime.format("{} {}:visible", $filter.menu, $filter.clear)' }, field: text, all: true }
+              - uses: ui/click
+                with: { locator: { css: '$runtime.format("{} {}", $filter.menu, $filter.change)' } }
+              - id: menu_after_change
+                uses: ui/extract
+                with: { locator: { css: '$runtime.format("{}:visible", $filter.menu)' }, field: rect, all: true }
+              - uses: ui/click
+                if: $steps.menu_after_change.outputs.count == 0
+                with: { locator: { css: $filter.trigger } }
+              - id: changed_selection
+                uses: ui/extract
+                with: { locator: { css: '$runtime.format("{} {}:visible", $filter.menu, $filter.changed_selection)' }, field: text, all: true }
+              - id: changed_clear
+                uses: ui/extract
+                with: { locator: { css: '$runtime.format("{} {}:visible", $filter.menu, $filter.clear)' }, field: text, all: true }
+              # Keep the count as evidence even if the app never renders Clear.
+              - uses: ui/click
+                if: $steps.changed_clear.outputs.count == 1
+                with: { locator: { css: '$runtime.format("{} {}:visible", $filter.menu, $filter.clear)' } }
+              - id: menu_after_clear
+                uses: ui/extract
+                with: { locator: { css: '$runtime.format("{}:visible", $filter.menu)' }, field: rect, all: true }
+              - uses: ui/click
+                if: $steps.menu_after_clear.outputs.count == 0
+                with: { locator: { css: $filter.trigger } }
+              - id: cleared_selection
+                uses: ui/extract
+                with: { locator: { css: '$runtime.format("{} {}:visible", $filter.menu, $filter.default_selection)' }, field: text, all: true }
+              - id: cleared_clear
+                uses: ui/extract
+                with: { locator: { css: '$runtime.format("{} {}:visible", $filter.menu, $filter.clear)' }, field: text, all: true }
+        assertions:
+          - $steps.initial_selection.outputs.count == 1
+          - $steps.initial_clear.outputs.count == 0
+          - $steps.changed_selection.outputs.count == 1
+          - $steps.changed_clear.outputs.count == 1
+          - $steps.cleared_selection.outputs.count == 1
+          - $steps.cleared_clear.outputs.count == 0
