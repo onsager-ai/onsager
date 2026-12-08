@@ -84,11 +84,11 @@ function escapeXml(value) {
 function svgFor(name, rects, theme) {
   const label = escapeXml(name);
   const style = theme === 'auto'
-    ? `<style>:root { color: ${LIGHT}; } @media (prefers-color-scheme: dark) { :root { color: ${DARK}; } }</style>`
+    ? `<style>:root{color:${LIGHT}}@media(prefers-color-scheme:dark){:root{color:${DARK}}}</style>`
     : '';
   const fill = theme === 'auto' || theme === 'currentColor' ? 'currentColor' : theme === 'dark' ? DARK : LIGHT;
   const geometry = [CORE, ...rects].map(([x, y, width, height]) => `<rect x="${x}" y="${y}" width="${width}" height="${height}"/>`).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="${label}">${style}<g fill="${fill}">${geometry}</g></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-label="${label}">${style}<g fill="${fill}">${geometry}</g></svg>`;
   if (Buffer.byteLength(svg, 'utf8') > 550) throw new Error('Generated SVG exceeds 550 bytes');
   return svg;
 }

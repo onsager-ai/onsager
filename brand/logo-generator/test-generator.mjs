@@ -25,7 +25,7 @@ function validateSvg(svg, theme) {
   const fills = [...svg.matchAll(/\bfill="([^"]+)"/gu)].map(match => match[1]);
   assert.ok(fills.length > 0 && fills.every(fill => ['#111111', '#f2f2f2', 'currentColor'].includes(fill)));
   if (theme === 'auto') {
-    assert.match(svg, /:root \{ color: #111111; \} @media \(prefers-color-scheme: dark\) \{ :root \{ color: #f2f2f2; \} \}/u);
+    assert.match(svg, /:root\{color:#111111\}@media\(prefers-color-scheme:dark\)\{:root\{color:#f2f2f2\}\}/u);
     assert.match(svg, /<g fill="currentColor">/u);
   } else if (theme === 'currentColor') assert.match(svg, /<g fill="currentColor">/u);
   else assert.match(svg, new RegExp(`<g fill="${theme === 'dark' ? '#f2f2f2' : '#111111'}">`, 'u'));
@@ -65,13 +65,18 @@ for (const fixture of referenceFixtures) {
   assert.match(svg, new RegExp(`viewBox="${fixture.viewBox}"`, 'u'));
   const actualRects = [...svg.matchAll(/<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"\/>/gu)]
     .map(match => match.slice(1).map(Number));
-  assert.deepEqual(actualRects, fixture.rects, fixture.name);
+  const sortRects = rects => [...rects].sort((a, b) => {
+    for (let i = 0; i < 4; i++) if (a[i] !== b[i]) return a[i] - b[i];
+    return 0;
+  });
+  assert.deepEqual(actualRects[0], fixture.rects[0], `${fixture.name} core`);
+  assert.deepEqual(sortRects(actualRects.slice(1)), sortRects(fixture.rects.slice(1)), `${fixture.name} exact perimeter`);
   assert.ok(Buffer.byteLength(svg, 'utf8') <= fixture.maxBytes, fixture.name);
 }
 for (const rects of fallback) {
   const perimeter = new Set(rects.map(rect => JSON.stringify(rect)));
   assert.ok(rects.every(([x, y, width, height]) => perimeter.has(JSON.stringify([28 - x, 28 - y, width, height]))));
-  validateSvg(generate({ name: 'Fallback', rects }), 'auto');
+  for (const theme of ['light', 'dark', 'auto']) validateSvg(generate({ name: 'Fallback', rects, theme }), theme);
   assert.doesNotThrow(() => resolveRects({ name: 'Fallback', rects }));
   assert.ok(!reservedSignatures.has(signature([CORE, ...rects])));
 }
