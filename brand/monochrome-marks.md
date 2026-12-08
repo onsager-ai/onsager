@@ -8,7 +8,7 @@ Use only `#111111` for light marks, `#f2f2f2` for dark marks, and `currentColor`
 
 ## Valid mark families
 
-1. **Core-and-perimeter marks (standard and generator target).** The mandatory `(11,11,10,10)` core is paired with 4–8 perimeter bars or nodes. Onsager AI, Agent Workbench, Ostrom, Duhem, Semon, Tolmap, and Kirzner use this family.
+1. **Core-and-perimeter marks (standard and generator target).** The mandatory `(11,11,10,10)` core is paired with 4–8 perimeter bars or nodes. Onsager AI, Agent Workbench, Ostrom, Duhem, Semon, Tolmap, Kirzner, Follett, Brooks, and Peirce use this family.
 2. **Bespoke monochrome marks (exception path).** A custom `32×32` geometric silhouette may replace the standard core-and-perimeter arrangement when the design requires it. It still follows the monochrome palette, `2..30` active area, 16 px legibility, and 550 B SVG limit.
 
 ## Reserved core-and-perimeter marks

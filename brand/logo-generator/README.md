@@ -6,7 +6,7 @@ This dependency-free Node ESM generator creates monochrome `32×32` SVG marks. E
 
 ```sh
 node brand/logo-generator/generate.mjs --name Atlas
-node brand/logo-generator/generate.mjs --name Atlas --role product --motif radial-hub --theme dark --out ./atlas
+node brand/logo-generator/generate.mjs --name Atlas --role product --motif relay-bus --theme dark --out ./atlas
 node brand/logo-generator/generate.mjs --name Atlas --rects '[[14,2,4,4],[26,14,4,4],[14,26,4,4],[2,14,4,4]]' --theme currentColor --out ./atlas
 node brand/logo-generator/generate.mjs --manifest ./marks.jsonl --out ./marks
 node brand/logo-generator/generate.mjs --name Atlas --png --out ./atlas
