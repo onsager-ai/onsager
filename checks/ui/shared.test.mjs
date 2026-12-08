@@ -182,10 +182,12 @@ for (const engine of [chromium, webkit]) {
       ['', null],
       ['flash-blank', /UI-09 expected a retained value.*saw ""/],
       ['flash-unavailable', /UI-09 expected a retained value.*saw "Unavailable"/],
+      ['unavailable-with-prior-value', /UI-09 unavailable despite a prior value/],
       ['missing-stale', /#stale/],
       ['stays-stale', /#stale/],
       ['early-unavailable', /UI-09 unavailable appeared before/],
       ['missing-unavailable', /#unavailable/],
+      ['initial-failure-stale', /UI-09 initial failure marked nonexistent data stale/],
     ]) {
       ownerCase(`UI-09 refresh retention: ${defect || 'pass'}`, async (page) => {
         const target = await ownerFixture(page, defect, { autoLoad: true });
@@ -209,29 +211,46 @@ for (const engine of [chromium, webkit]) {
       });
     }
 
-    for (const [defect, reason] of [
-      ['', null],
-      ['missing-progress', /UI-14 missing progress line/],
-      ['first-response-hides-progress', /UI-14 progress line disappeared/],
-      ['moves', /UI-14 refresh progress moves with reduced motion/],
-    ]) {
-      ownerCase(`UI-14 refresh progress: ${defect || 'pass'}`, async (page) => {
-        await page.emulateMedia({ reducedMotion: 'reduce' });
-        const target = await ownerFixture(page, defect);
-        await target.open();
-        const run = assertRefreshProgress(page, target);
-        if (reason) await assert.rejects(run, reason);
-        else await run;
-      });
+    for (const reducedMotion of ['reduce', 'no-preference']) {
+      for (const [defect, reason] of [
+        ['', null],
+        ['missing-progress', /UI-14 missing progress line/],
+        ['first-response-hides-progress', /UI-14 progress line disappeared/],
+        ['moves', reducedMotion === 'reduce' ? /UI-14 refresh progress moves with reduced motion/ : null],
+      ]) {
+        ownerCase(`UI-14 refresh progress (${reducedMotion}): ${defect || 'pass'}`, async (page) => {
+          await page.emulateMedia({ reducedMotion });
+          const target = await ownerFixture(page, defect);
+          await target.open();
+          const run = assertRefreshProgress(page, {
+            ...target,
+            first: {
+              ...target.first,
+              start: async () => {
+                await target.first.start();
+                if (defect) return;
+                const animates = await page.locator(target.progress).evaluate((node) =>
+                  node.getAnimations().some((animation) => animation.playState === 'running'));
+                assert.equal(animates, reducedMotion === 'no-preference');
+              },
+            },
+          });
+          if (reason) await assert.rejects(run, reason);
+          else await run;
+        });
+      }
     }
 
     for (const [defect, reason] of [
       ['', null],
       ['hidden-announcement', null],
+      ['hidden-metadata', null],
       ['expanded', /UI-19 expected one plain announcement title/],
       ['markdown', /UI-19 owner content exposes.*fixture detail/],
       ['id', /UI-19 owner content exposes.*ux-fixture-id/],
       ['file', /UI-19 owner content exposes.*ux-fixture-741.md/],
+      ['description', /UI-19 owner content exposes.*ux-fixture-741\.md.* in aria-describedby/],
+      ['title', /UI-19 owner content exposes.*ux-fixture-id.* in title/],
     ]) {
       ownerCase(`UI-19 owner content: ${defect || 'pass'}`, async (page) => {
         const target = await ownerFixture(page, defect);
