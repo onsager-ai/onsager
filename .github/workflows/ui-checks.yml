@@ -1,0 +1,46 @@
+name: Shared UI checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: checks/ui
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: checks/ui/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Install released Duhem used by the shared VD
+        run: |
+          install_dir="$RUNNER_TEMP/duhem-0.9.8"
+          mkdir -p "$install_dir"
+          cd "$install_dir"
+          archive=duhem-0.9.8-linux-x64.tar.gz
+          curl --fail --silent --show-error --location \
+            "https://github.com/onsager-ai/duhem/releases/download/v0.9.8/$archive" -o "$archive"
+          printf '%s  %s\n' 3692131f29118ad0a44851505e036fc2c467d9ff707b9f55268d847a0bcde309 "$archive" | sha256sum --check
+          tar -xzf "$archive" ./duhem
+          ./duhem --version | grep -Fx 'duhem 0.9.8+3665bed (schema v0.9.8)'
+          ./duhem browser install --with-deps | tee browser-install.log
+          sidecar=$(sed -n 's/^Sidecar: //p' browser-install.log)
+          "$sidecar/node_modules/.bin/playwright" install --with-deps webkit
+          printf 'DUHEM_SIDECAR_DIR=%s\n' "$sidecar" >> "$GITHUB_ENV"
+          echo "$install_dir" >> "$GITHUB_PATH"
+      - run: duhem validate duhem/ui-25.vd.yml
+      - run: npm test
+        env:
+          DUHEM_UI_CANDIDATE: duhem

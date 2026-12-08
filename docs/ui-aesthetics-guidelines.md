@@ -24,7 +24,7 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
 
 - **UI-01 — Deterministic Back and desktop breadcrumbs.** At `≤ 720 px`, omit Back on top-level roots and link drilled pages to their parent even on direct URL entry. At `> 720 px`, show clickable root-to-current breadcrumbs and omit Back.\
   **Why** — A predictable way back helps people explore on a phone without losing their bearings.
-- **UI-02 — Inline or folded mobile controls.** At `≤ 720 px`, keep filters and secondary actions inline in the title/header row or fold them behind a chip, menu, or sheet. Prevent them from wrapping onto standalone control lines.\
+- **UI-02 — Inline or folded mobile controls.** At `≤ 720 px`, keep primary selectors beside the page title as in UI-25. Put other filters and secondary actions with the content they affect, inline in a section or behind its chip, menu, or sheet. Prevent controls from wrapping onto standalone lines.\
   **Why** — A compact header leaves more of the phone screen for content.
 - **UI-03 — Keep internal state off public pages.** Omit internal lane names, decision and triage tags, private hostnames, and operator jargon from public-facing views.\
   **Why** — Familiar language makes public pages easier to scan on a phone.
@@ -44,7 +44,7 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
   **Why** — A moving layout can make people lose their place or tap the wrong control.
 - **UI-11 — Readable primary text and titles.** At `360–390 px`, wrap titles and key figures or make them expandable, and keep short counts such as `+5` intact. Check for zero silent clipping and sideways overflow.\
   **Why** — People can read key information on a phone without sideways scrolling.
-- **UI-12 — Safe-area insets.** Apply the relevant `env(safe-area-inset-*)` values to sticky headers, bottom tab bars, and sheets on phones with notches or home indicators.\
+- **UI-12 — Safe-area insets.** Apply the relevant `env(safe-area-inset-*)` values to sticky headers, bottom tab bars, and sheets on phones with notches or home indicators. A bottom bar uses the full bottom inset once, plus its defined normal padding. Check both insufficient and excess clearance on the rendered bar. Follow the [release check](../checks/ui/README.md#bottom-bar-release-check).\
   **Why** — Phone hardware and system gestures leave controls visible and reachable.
 - **UI-13 — Light and dark mode parity.** In both themes, verify every surface, border, badge, chart, and focus ring against the applicable contrast targets and check for unstyled or invisible states.\
   **Why** — Content and controls stay legible when people change their phone's appearance.
@@ -71,6 +71,27 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
 - **UI-24 — Never sum different units; every ratio names its unit.** Never add counts of different kinds of work (such as completed goals and merged PRs) into one combined total, chart series, or denominator. Display each unit separately (separate figures or separate chart series), and name the denominator unit explicitly on every ratio (for example “Cost per goal done” or “Interactions per merged PR”, never “Cost / unit” or “Interactions / unit”). Verify with an automated test that fails if distinct work units are summed or an unlabeled per-unit ratio is rendered.\
   **Why** — Mixing different units hides real progress and makes trends and costs misleading at a glance on a phone.
 
+- **UI-25 — Use one shared page shell and global topbar per product.** Every application route renders the shared shell and its topbar. Keep the product mark in shared app chrome. The page topbar contains the page title, an optional accessible info icon beside it, and the main selectors. Keep title typography and corresponding slot positions aligned across routes. Verify both UI-25 and UI-26 on every pull request against the canonical router inventory. See [Global topbar](#global-topbar).\
+  **Why** — People can tell which page they are on and reach its controls even on a narrow phone.
+- **UI-26 — Use meaningful icons and visible tab labels.** Choose one icon set per product. Lead page titles, section headings, navigation destinations, and menu items with a meaningful icon. Give each primary mobile tab a short visible label beside or below its icon that fits on one line at 390 CSS px. In the mobile tab bar, only the named More button for actual overflow may use an icon alone. See [Icons and labels](#icons-and-labels).\
+  **Why** — Familiar shapes help people scan, and visible words make each destination clear.
+
+### Global topbar
+
+- **Shared layout within each app.** Every route uses its app's own shared shell, topbar, page header, and primary app navigation. Keep those components in the shared layout and pass each route's title, controls, and main content into it. Content sections may still have their own headings, contextual headers, and local navigation such as tabs. Apps choose their own components and appearance while using the same browser checks.
+- **Order.** Keep Back where UI-01 requires it and the product mark in shared shell chrome. Keep desktop breadcrumbs in a consistent context position. In the page row, place the title, its optional info icon, and then the primary selectors. Match visible slot anchors within 1 CSS px on both axes at the same viewport, theme, and locale. Keep title and chrome anchors stable when optional items appear or the title wraps.
+- **Phone layout.** Give the full title and required navigation space first. Let long titles wrap and keep primary selector labels readable at 360 and 390 CSS px. Keep the page within the viewport. Use the same sizing, spacing, radius, type, and theme treatment for comparable selectors. Keep phone hit areas at least 44 × 44 CSS px per UI-16.
+- **Explanation and freshness.** Put the explanation behind one small, accessibly named info icon beside the title, or at the bottom of the page. Show freshness next to the data it describes or in a page-level status area per UI-05 and UI-20. Keep standalone About, status, and other secondary actions out of the page row and any topbar overflow.
+- **Filter actions.** Offer Clear or Reset inside its associated filter control or menu only when that filter differs from default. Clearing restores that filter's default and makes the action disappear. Open selector disclosures from named controls and support Escape to dismiss them. Keep other secondary controls with the page content they affect.
+
+### Icons and labels
+
+- Use the same icon family, stroke or fill treatment, optical size, and gap for comparable items. Place an icon at the reading-order start of the label, or above a visible label in stacked tabs. Give each destination a clear symbol and name, including abbreviated destinations such as More.
+- Use an icon when it identifies a destination, action, or section at a glance. Omit it for ordinary form labels, text already clear from its immediate context, or when it would repeat an adjacent mark or add decoration alone. Keep the three or four main destinations in the bar labeled when using overflow. Place secondary destinations behind a final More button with an accessible name in the current language. More can omit its visible label.
+- Hide a decorative glyph beside a label from assistive technology and keep it out of the tab order. Give standalone icon buttons an accessible name that describes the action. Use text or an accessible name anywhere a glyph conveys state or meaning on its own.
+
+The [shared browser checks](../checks/ui/README.md) exercise both rules. Run them in product pull requests against every application route at the required viewport and theme combinations. Derive the expected routes from the router inventory independently of the browser cases so a new, unchecked route fails the gate.
+
 ### Viewer-local time check
 
 1. Set the viewer timezone to `Asia/Shanghai` via browser emulation. Use the viewer setting if the app provides one. Fix the clock and the as-of instant at `2026-12-08T00:05:00Z` (Dec 8, 08:05 local) and load these UTC events through the normal data path.
@@ -90,7 +111,7 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
 
 ### Public Bilingual (`zh`) Pattern
 
-Use English as the default at `/...` with `<html lang="en-US">` and mirrored Chinese pages at `/zh/...` with `<html lang="zh-CN">`. Add bidirectional `hreflang="en"`, `hreflang="zh-Hans"`, and `hreflang="x-default"` links, and do not auto-redirect based on `Accept-Language`. Provide a native `English` / `中文` switch without flags: resolve the URL first, then use `localStorage` in `try/catch` as in UI-07. Keep the switch at the topbar right on desktop and fold it into the mobile overflow menu at `≤ 720 px` per UI-02. Mark unavailable translations with a quiet plain or outline `English only` / `仅英文` label, never a filled badge, and set fallback items to `lang="en"`. Chinese pages use the shared `--onsager-font-sans` CJK fallbacks and `:lang(zh)` prose styling with `line-height: 1.7` at 390 px.
+Use English as the default at `/...` with `<html lang="en-US">` and mirrored Chinese pages at `/zh/...` with `<html lang="zh-CN">`. Add bidirectional `hreflang="en"`, `hreflang="zh-Hans"`, and `hreflang="x-default"` links, and do not auto-redirect based on `Accept-Language`. Provide a native `English` / `中文` switch without flags: resolve the URL first, then use `localStorage` in `try/catch` as in UI-07. Place the switch in shared app chrome on desktop and in the app navigation menu on mobile at `≤ 720 px` per UI-02. Mark unavailable translations with a quiet plain or outline `English only` / `仅英文` label, never a filled badge, and set fallback items to `lang="en"`. Chinese pages use the shared `--onsager-font-sans` CJK fallbacks and `:lang(zh)` prose styling with `line-height: 1.7` at 390 px.
 
 ### Finding → Rule process
 
@@ -144,11 +165,11 @@ For every UX defect found by the owner, QA, a reviewer, or any lane, ship all th
 
 Apply these six checks at `360–390 px`, using the values in [`brand/tokens.css`](../brand/tokens.css) and [`brand/tokens.json`](../brand/tokens.json):
 
-1. **Thumb reach:** primary navigation and frequent controls sit within comfortable one-handed reach. Bottom tabs respect safe-area insets, and their targets meet `--onsager-size-target: 44px`.
+1. **Thumb reach:** primary navigation and frequent controls sit within comfortable one-handed reach. Bottom tabs meet UI-12 and UI-26, and their targets meet `--onsager-size-target: 44px`.
 2. **Touch targets.** Apply UI-16 in the rendered layout. Standalone controls need an effective hit area of at least `44 × 44 CSS px`. A rounded control whose box meets that minimum passes when the uncovered corners hit background. If a neighboring control receives the tap at one of those corners, the check fails. Probe edges and suspected overlaps in the relevant scroll and open states. Exclude areas lost to clipping, sticky chrome, other overlapping elements, or gaps between wrapped fragments. Use the rendered role and surrounding prose for classification. An `<a>`, `<p>` or `<li>` tag or a CSS `display` value alone cannot establish the exemption. Verify visibility, keyboard activation and visible focus for all controls, and check that inline prose links wrap within the text and remain readable.
 3. **Phone type roles:** body text uses `--onsager-font-size-body: 1rem` (16 px); interactive controls use at least `--onsager-font-size-control: 0.9375rem` (15 px). Form inputs use at least 16 px to prevent iOS focus zoom. Keep a clear heading hierarchy without silent clipping or broken short counts such as `+5`.
 4. **Zero sideways scrolling:** use a fluid single column at 360–390 px with no horizontal document or control overflow.
-5. **Space for content:** use a compact single-row mobile topbar, fold filters and secondary actions, and keep vertical chrome small enough that real content leads above the fold.
+5. **Space for content:** use a compact mobile topbar for the title and primary selectors, and place secondary actions with the content they affect.
 6. **Fast visible response:** show immediate visual feedback on tap, open, and submit; keep loading or status visible during waits. Layer navigation and topbar pickers above open panels and bottom tabs so nothing blocks them.
 
 The `44 × 44 CSS px` standalone minimum is the Onsager standard. The prose exception follows the inline exceptions in WCAG [2.5.5 Target Size (Enhanced), Level AAA](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html) and [2.5.8 Target Size (Minimum), Level AA](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html). The Level AA criterion has its own `24 × 24 CSS px` minimum and exceptions.

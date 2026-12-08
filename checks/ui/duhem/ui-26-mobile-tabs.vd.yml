@@ -1,0 +1,110 @@
+verification: UI-26 visible primary tab labels and More
+inputs:
+  ui: { type: object }
+criteria:
+  - id: UI-26-TAB
+    description: >-
+      Give each primary mobile tab a short visible label beside or below its icon that fits on one line at 390 CSS px.
+      In the mobile tab bar, only the named More button for actual overflow may use an icon alone.
+    checks:
+      - id: UI-26-TAB.1
+        description: Observe each bound primary tab's text and decorative glyph.
+        steps:
+          - for_each: $inputs.ui.primary_tabs
+            max: 192
+            as: tab
+            steps:
+              - uses: ui/emulate
+                with: { viewport: { width: 390, height: $tab.height }, color_scheme: $tab.theme }
+              - uses: ui/navigate
+                with: { url: $tab.url }
+              - id: ready
+                uses: ui/assert-element
+                with: { locator: { css: $tab.ready }, expected: visible }
+              - id: label
+                uses: ui/extract
+                with:
+                  locator: { css: '$runtime.format("{} [data-ui-label]:visible", $tab.control)' }
+                  field: text_geometry
+                  all: true
+              - id: icon
+                uses: ui/extract
+                with:
+                  locator: { css: '$runtime.format("{} [data-ui-icon={}][aria-hidden=true]:visible", $tab.control, $inputs.ui.icon_family)' }
+                  field: rect
+                  all: true
+        assertions:
+          - $steps.ready.outputs.satisfied == true
+          - $steps.label.outputs.count == 1
+          - $steps.icon.outputs.count == 1
+          - $runtime.len($runtime.trim($steps.label.outputs.values[0].text)) > 0
+          - $steps.label.outputs.values[0].line_count == 1
+          - $steps.label.outputs.values[0].fully_visible == true
+      - id: UI-26-TAB.2
+        description: Open the named More button, observe a bound secondary destination, and close with Escape.
+        steps:
+          - for_each: $inputs.ui.more_menus
+            max: 128
+            as: menu
+            steps:
+              - uses: ui/emulate
+                with: { viewport: { width: 390, height: $menu.height }, color_scheme: $menu.theme }
+              - uses: ui/navigate
+                with: { url: $menu.url }
+              - id: ready
+                uses: ui/assert-element
+                with: { locator: { css: $menu.ready }, expected: visible }
+              - id: starts_hidden
+                uses: ui/assert-element
+                with: { locator: { css: $menu.panel }, expected: hidden }
+              - id: closed
+                uses: ui/extract
+                with: { locator: { role: button, name: $menu.name, scope: { css: $menu.bar } }, attribute: aria-expanded }
+              - id: panel_id
+                uses: ui/extract
+                with: { locator: { css: $menu.panel }, attribute: id }
+              - id: controls
+                uses: ui/extract
+                with: { locator: { role: button, name: $menu.name, scope: { css: $menu.bar } }, attribute: aria-controls }
+              - uses: ui/click
+                if: $steps.closed.outputs.count == 1
+                with: { locator: { role: button, name: $menu.name, scope: { css: $menu.bar } } }
+              - id: panel_open
+                uses: ui/assert-element
+                with: { locator: { css: $menu.panel }, expected: visible, timeout: 2s }
+              - id: opened
+                uses: ui/extract
+                with: { locator: { role: button, name: $menu.name, scope: { css: $menu.bar } }, attribute: aria-expanded }
+              - id: secondary
+                uses: ui/extract
+                with: { locator: { css: $menu.destination }, attribute: href }
+              - id: repeated
+                uses: ui/extract
+                with:
+                  locator:
+                    css: >-
+                      $runtime.format('{} a[href="{}"]', $menu.bar, $inputs.ui.secondary_href)
+                  field: rect
+                  all: true
+              - uses: ui/press
+                with: { key: Escape }
+              - id: ends_hidden
+                uses: ui/assert-element
+                with: { locator: { css: $menu.panel }, expected: hidden }
+              - id: reclosed
+                uses: ui/extract
+                with: { locator: { role: button, name: $menu.name, scope: { css: $menu.bar } }, attribute: aria-expanded }
+        assertions:
+          - $steps.ready.outputs.satisfied == true
+          - $steps.starts_hidden.outputs.satisfied == true
+          - $steps.panel_open.outputs.satisfied == true
+          - $steps.ends_hidden.outputs.satisfied == true
+          - $steps.closed.outputs.count == 1
+          - $steps.closed.outputs.value == 'false'
+          - $steps.panel_id.outputs.count == 1
+          - $steps.controls.outputs.value == $steps.panel_id.outputs.value
+          - $steps.opened.outputs.value == 'true'
+          - $steps.secondary.outputs.count == 1
+          - $steps.secondary.outputs.value == $inputs.ui.secondary_href
+          - $steps.repeated.outputs.count == 0
+          - $steps.reclosed.outputs.value == 'false'
