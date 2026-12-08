@@ -9,8 +9,10 @@ import { describe, test, before, after } from 'node:test';
 import { chromium, webkit } from 'playwright';
 import {
   assertBottomBarClearance, assertIcons, assertMobileTabs, assertRouteCoverage,
-  assertSharedShell, assertTopbar, assertTopbarAlignment, assertTopbarContents,
+  assertOwnerContent, assertRefreshKeepsValue, assertRefreshProgress, assertSharedShell, assertStatusIcon,
+  assertTopbar, assertTopbarAlignment, assertTopbarContents, assertTopbarFreshness,
 } from './shared.mjs';
+import { announcementTitle, ownerFixture, sentinels } from './owner-fixture.mjs';
 
 const brand = 'sample';
 const set = 'sample-outline';
@@ -168,6 +170,94 @@ for (const engine of [chromium, webkit]) {
     let browser;
     before(async () => { browser = await engine.launch(); });
     after(async () => { await browser?.close(); });
+
+    const ownerCase = (name, run) => test(name, async () => {
+      await onPage(browser, 390, 'light', async (page) => {
+        page.setDefaultTimeout(1500);
+        await run(page);
+      });
+    });
+
+    for (const [defect, reason] of [
+      ['', null],
+      ['flash-blank', /UI-09 expected a retained value.*saw ""/],
+      ['flash-unavailable', /UI-09 expected a retained value.*saw "Unavailable"/],
+      ['missing-stale', /#stale/],
+      ['stays-stale', /#stale/],
+      ['early-unavailable', /UI-09 unavailable appeared before/],
+      ['missing-unavailable', /#unavailable/],
+    ]) {
+      ownerCase(`UI-09 refresh retention: ${defect || 'pass'}`, async (page) => {
+        const target = await ownerFixture(page, defect, { autoLoad: true });
+        const run = assertRefreshKeepsValue(page, target);
+        if (reason) await assert.rejects(run, reason);
+        else await run;
+      });
+    }
+
+    for (const [defect, reason] of [
+      ['', null],
+      ['moved-freshness', /UI-25 page freshness belongs in the topbar/],
+      ['duplicate-freshness', /UI-25 standalone freshness row/],
+    ]) {
+      ownerCase(`UI-25 page freshness: ${defect || 'pass'}`, async (page) => {
+        const target = await ownerFixture(page, defect);
+        await target.open();
+        const run = assertTopbarFreshness(page);
+        if (reason) await assert.rejects(run, reason);
+        else await run;
+      });
+    }
+
+    for (const [defect, reason] of [
+      ['', null],
+      ['missing-progress', /UI-14 missing progress line/],
+      ['first-response-hides-progress', /UI-14 progress line disappeared/],
+      ['moves', /UI-14 refresh progress moves with reduced motion/],
+    ]) {
+      ownerCase(`UI-14 refresh progress: ${defect || 'pass'}`, async (page) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        const target = await ownerFixture(page, defect);
+        await target.open();
+        const run = assertRefreshProgress(page, target);
+        if (reason) await assert.rejects(run, reason);
+        else await run;
+      });
+    }
+
+    for (const [defect, reason] of [
+      ['', null],
+      ['hidden-announcement', null],
+      ['expanded', /UI-19 expected one plain announcement title/],
+      ['markdown', /UI-19 owner content exposes.*fixture detail/],
+      ['id', /UI-19 owner content exposes.*ux-fixture-id/],
+      ['file', /UI-19 owner content exposes.*ux-fixture-741.md/],
+    ]) {
+      ownerCase(`UI-19 owner content: ${defect || 'pass'}`, async (page) => {
+        const target = await ownerFixture(page, defect);
+        await target.open();
+        const run = assertOwnerContent(page, { announcements: page.locator('#announcements'), title: announcementTitle, sentinels });
+        if (reason) await assert.rejects(run, reason);
+        else await run;
+      });
+    }
+
+    for (const [defect, reason] of [
+      ['', null],
+      ['warning-empty', /UI-05 neutral status shows a warning icon/],
+      ['missing-warning', /UI-05 attention status needs its matching icon/],
+    ]) {
+      ownerCase(`UI-05 status icon: ${defect || 'pass'}`, async (page) => {
+        const target = await ownerFixture(page, defect);
+        await target.open();
+        const run = assertStatusIcon(page, {
+          status: page.locator('#status'), warning: '[data-icon="warning"]', attentionMessage: 'A decision needs you',
+          showAttention: () => page.locator('#attention').click(),
+        });
+        if (reason) await assert.rejects(run, reason);
+        else await run;
+      });
+    }
 
     for (const width of [360, 390, 1280]) {
       const phone = width < 720;
@@ -400,7 +490,9 @@ test('UI-25/UI-26 reject a new route without a matching journey', () => {
 });
 
 test('released UI-25 VD accepts the filter lifecycle and refuses each regression', async () => {
-  const good = fixture('About');
+  const good = fixture('About').replace(
+    '    <div data-ui-topbar-slot="controls">', '    <span data-ui-freshness="page">Updated now</span>\n    <div data-ui-topbar-slot="controls">',
+  );
   const surfaces = new Map([
     ['/ok', good],
     ['/retired-slot', good.replace('<div data-ui-topbar-slot="controls"', '<div data-ui-topbar-slot="controls" data-ui-action="secondary"')],

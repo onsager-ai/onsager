@@ -6,8 +6,8 @@ criteria:
   - id: UI-25-ROW
     description: >-
       The app uses one shared page topbar across its routes. The page row holds its title,
-      an optional accessible info icon beside it, and its primary selectors. Routine freshness
-      belongs with the data, and secondary controls belong with the content they affect.
+      an optional accessible info icon beside it, its primary selectors, and any page-wide
+      freshness label. Metric freshness and secondary controls belong with the content they affect.
     checks:
       - id: UI-25-ROW.1
         description: The page shows its title in the shared row and leaves old action and freshness slots out.
@@ -31,7 +31,7 @@ criteria:
               - id: retired
                 uses: ui/extract
                 with:
-                  locator: { css: '[data-ui-topbar] :is([data-ui-action], [data-ui-freshness], [data-ui-topbar-slot="overflow"]), [data-ui-topbar-overflow]' }
+                  locator: { css: '[data-ui-topbar] :is([data-ui-action], [data-ui-freshness]:not([data-ui-freshness="page"]), [data-ui-topbar-slot="overflow"]), [data-ui-topbar-overflow]' }
                   field: rect
                   all: true
         assertions:

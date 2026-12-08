@@ -31,10 +31,24 @@ Import [shared.mjs](shared.mjs) from a checkout pinned to a reviewed commit. The
 | `data-ui-topbar-filter` | Add to the selector that owns a filter when its menu offers Clear/Reset. |
 | `data-ui-filter-clear` | The named Clear/Reset action inside its owning filter menu. |
 | `data-ui-topbar-choice` | A selectable option in a panel opened by a primary selector. Add it to the option itself, including submenu triggers. |
-| `data-ui-freshness` | Freshness text next to the data or in the page status area |
+| `data-ui-freshness` | Use `data-ui-freshness="page"` for the page-wide label inside the topbar. Keep metric freshness next to the metric. |
 | `data-ui-label` | The element wrapping the visible words of a checked title, selector, heading, or navigation item |
 | `data-ui-icon="…"` | The decorative glyph, with a key identifying the product's chosen icon family and `aria-hidden="true"` |
 | `data-ui-icon-omit="…"` | On a checked item whose icon would add no information. Give the reason. Mobile tabs always require their icons. |
+
+### Owner-screen checks
+
+Use the same imports and browser gate for owner-facing routes. The shared fixture suite exercises good states and deliberate regressions in Chromium and WebKit. Product coverage comes from binding the helpers to actual routes, requests and rendered elements.
+
+| Rule | Helper | Product inputs |
+| --- | --- | --- |
+| UI-05 | `assertStatusIcon(page, options)` | Start with the neutral fixture. Bind the status region and a selector for its actual warning glyph. Supply the expected attention message and a `showAttention` action that loads that state. Set `neutralMessage` for localized views. |
+| UI-09 | `assertRefreshKeepsValue(page, options)` | Bind CSS selectors for the value, stale label and unavailable label. Supply different expected `firstValue` and `recoveredValue` strings and their `initialReply` and `recoveryReply` response options. Bind `load` to a fresh navigation with no saved value and `refresh` to the app's ordinary refresh action. The helper holds the matching requests, delivers a 503 for each failure case, and observes DOM changes and painted frames. Run on a disposable page. |
+| UI-14 | `assertRefreshProgress(page, options)` | Start on an idle, populated screen. Bind `progress` to the element that paints the line and `first` and `second` to two overlapping refresh requests. Each target also supplies `reply` and a `settled` callback that waits for independent rendered evidence of that response. Run in both motion modes when the app animates the line. |
+| UI-19 | `assertOwnerContent(page, options)` | Seed unique overflow text, an internal ID and a file reference in an agent announcement through the product fixture. Pass the exact seeded substrings as `sentinels`, the public plain `title`, and a locator `announcements` that covers the announcement wherever it renders. The helper checks visible text, accessible content and the collapsed presentation. Avoid generic strings that may occur in ordinary owner text. |
+| UI-25 | `assertTopbarFreshness(page, options)` | On a populated route that has page-wide freshness, mark its label `data-ui-freshness="page"`. Bind `content` to the start of substantive content if it differs from `main`, and `updatedText` to the localized label matcher if needed. Metric timestamps within content and UTC diagnostic tooltips are outside the page-wide placement check. |
+
+For the two refresh checks each request target is `{ url, start }`. Use an exact URL or Playwright URL matcher for the data request. `start` triggers the real UI action and must return while the response is held. Use a context with service workers blocked if they would otherwise intercept that fixture request. The response options have the same shape as Playwright's `route.fulfill`. Bind expected data and the settled signal from independently known fixture responses.
 
 ### Ostrom
 

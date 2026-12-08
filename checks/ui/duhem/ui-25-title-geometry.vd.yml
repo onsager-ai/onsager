@@ -3,7 +3,7 @@ inputs:
   ui: { type: object }
 criteria:
   - id: UI-25-TITLE
-    description: The page topbar contains the page title, an optional accessible info icon beside it, and the main selectors.
+    description: The page topbar contains the page title, an optional accessible info icon beside it, the main selectors, and any page-wide freshness label.
     checks:
       - id: UI-25-TITLE.1
         description: Observe the rendered page title and reject a missing or clipped label.

@@ -30,7 +30,7 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
   **Why** — Familiar language makes public pages easier to scan on a phone.
 - **UI-04 — Owner actions on Summary Home.** Show only items awaiting owner action on Home and in its inbox. Route team and lane alerts to lane views with at most one quiet summary link on Home.\
   **Why** — The owner can see what needs a response at a glance on a phone.
-- **UI-05 — Consistent status and explained staleness.** Show “all clear” only in the absence of red or yellow alerts, set freshness thresholds to each source's actual cadence, treat normal in-flight backlog within that threshold as fresh, and give every stale or error state a plain-language cause or a named investigator.\
+- **UI-05 — Consistent status and explained staleness.** Show “all clear” only in the absence of red or yellow alerts, set freshness thresholds to each source's actual cadence, treat normal in-flight backlog within that threshold as fresh, and give every stale or error state a plain-language cause or a named investigator. Match status icons to the message. “Nothing needs you” uses a neutral icon or plain text. Use a warning icon for a condition that warrants attention.\
   **Why** — People can trust the status at a glance and see why something needs attention.
 - **UI-06 — Keyboard-only focus rings.** Use `:focus-visible` or keyboard modality to keep visible keyboard focus on buttons, chips, links, tabs, and dialog close buttons. Clear focus outlines after touch or pointer taps on each.\
   **Why** — Touch users see a clean tap response and keyboard users can always tell where focus is.
@@ -38,7 +38,7 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
   **Why** — People can return to the same view on their phone without rebuilding their selections.
 - **UI-08 — Drill-ins land on their target.** Give every tappable summary tile, block, alert, and chip a URL filter or item target. Apply URL filters, scroll the target below the sticky header and above the tab bar, and highlight it for about 1.5 seconds without a focus outline. Show the one-line notice “This item was resolved” if it is missing, and restore the summary's scroll on Back. Verify each tappable summary type with automated browser journeys at `390 px` in Chromium and WebKit in product repositories.\
   **Why** — People can find the detail they tapped and pick up where they left off on the summary.
-- **UI-09 — Explicit loading, empty, and error states.** Preserve the layout during loading, explain empty states with a next step or show “Not connected” for opt-in integrations, and tell people what they can do when an error occurs.\
+- **UI-09 — Explicit loading, empty, and error states.** Preserve the layout during loading, explain empty states with a next step or show “Not connected” for opt-in integrations, and tell people what they can do when an error occurs. Keep the last successful value visible throughout a refresh. If refreshing fails, keep that value visible and mark it stale. Show “Unavailable” only after a failure when there is no previous value.\
   **Why** — People can tell whether to wait or act when a phone view has no result.
 - **UI-10 — Zero layout shift.** Reserve space for images, charts, and banners so content stays in place during loading and interaction.\
   **Why** — A moving layout can make people lose their place or tap the wrong control.
@@ -48,7 +48,7 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
   **Why** — Phone hardware and system gestures leave controls visible and reachable.
 - **UI-13 — Light and dark mode parity.** In both themes, verify every surface, border, badge, chart, and focus ring against the applicable contrast targets and check for unstyled or invisible states.\
   **Why** — Content and controls stay legible when people change their phone's appearance.
-- **UI-14 — Immediate tap feedback.** Show visible feedback within `100 ms` of every tap, clear the active state, prevent unintended WebKit tap-highlight flashes, and respect `prefers-reduced-motion`.\
+- **UI-14 — Immediate tap feedback.** Show visible feedback within `100 ms` of every tap, clear the active state, prevent unintended WebKit tap-highlight flashes, and respect `prefers-reduced-motion`. Show a thin progress line or shimmer at the top of the screen throughout a refresh, including overlapping requests until the last one settles. Use a static line with reduced motion.\
   **Why** — People can tell that a tap registered without tapping again or relying on motion.
 - **UI-15 — Restore scroll on Back.** When Back returns from a drilled detail, restore the parent page's previous scroll offset.\
   **Why** — People can resume reading a long list on their phone without finding their place again.
@@ -58,7 +58,7 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
   **Why** — People can understand what needs attention at a glance on a phone without interpreting background activity.
 - **UI-18 — Never truncate key owner text.** Let primary goals, titles, and action summaries wrap cleanly instead of cutting them off with ellipses (wrapping to two lines at most in compact lists).\
   **Why** — People can read the full purpose of an item on a phone without opening it or guessing.
-- **UI-19 — No internal IDs or jargon in owner text.** Keep internal IDs, commit hashes, hostnames, agent or worker jargon, and raw schema tags out of owner-facing text.\
+- **UI-19 — Keep agent content off owner screens.** Keep raw Markdown, internal IDs, commit hashes, file references, hostnames, agent or worker jargon, and raw schema tags out of owner-facing content, including accessible names and descriptions. Hide agent announcements or show a single collapsed plain-text title.\
   **Why** — Plain language keeps phone views easy to scan and act on.
 - **UI-20 — Target, comparison, due date, and freshness on every metric.** Pair every metric with its target or comparison baseline, its due date where applicable, and its freshness age. Show unscored metrics explicitly as “`not measured yet: <owner> measuring by <date>`”, and use color only for state against the target. Use the viewer’s configured timezone (falling back to the browser timezone when the viewer has no configured timezone) for Today and Yesterday, calendar boundaries, chart bins and labels, and displayed dates and as-of times. Compare partial periods through the same local time of day in that zone, such as today through 08:05 compared with yesterday through 08:05. Preserve the calendar day of date-only values such as due dates. Keep UTC timestamps in APIs and storage and retain exact UTC in diagnostic tooltips where provided. Omit raw UTC timestamps and the `Z` suffix from ordinary visible text. Apply the [viewer-local time check](#viewer-local-time-check) to affected views.\
   **Why** — People can judge a number’s meaning and freshness and compare partial days on the calendar they use.
@@ -71,7 +71,7 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
 - **UI-24 — Never sum different units; every ratio names its unit.** Never add counts of different kinds of work (such as completed goals and merged PRs) into one combined total, chart series, or denominator. Display each unit separately (separate figures or separate chart series), and name the denominator unit explicitly on every ratio (for example “Cost per goal done” or “Interactions per merged PR”, never “Cost / unit” or “Interactions / unit”). Verify with an automated test that fails if distinct work units are summed or an unlabeled per-unit ratio is rendered.\
   **Why** — Mixing different units hides real progress and makes trends and costs misleading at a glance on a phone.
 
-- **UI-25 — Use one shared page shell and global topbar per product.** Every application route renders the shared shell and its topbar. Keep the product mark in shared app chrome. The page topbar contains the page title, an optional accessible info icon beside it, and the main selectors. Keep title typography and corresponding slot positions aligned across routes. Verify both UI-25 and UI-26 on every pull request against the canonical router inventory. See [Global topbar](#global-topbar).\
+- **UI-25 — Use one shared page shell and global topbar per product.** Every application route renders the shared shell and its topbar. Keep the product mark in shared app chrome. The page topbar contains the page title, an optional accessible info icon beside it, the main selectors, and any page-wide freshness label. Keep title typography and corresponding slot positions aligned across routes. Verify both UI-25 and UI-26 on every pull request against the canonical router inventory. See [Global topbar](#global-topbar).\
   **Why** — People can tell which page they are on and reach its controls even on a narrow phone.
 - **UI-26 — Use meaningful icons and visible tab labels.** Choose one icon set per product. Lead page titles, section headings, navigation destinations, and menu items with a meaningful icon. Give each primary mobile tab a short visible label beside or below its icon that fits on one line at 390 CSS px. In the mobile tab bar, only the named More button for actual overflow may use an icon alone. See [Icons and labels](#icons-and-labels).\
   **Why** — Familiar shapes help people scan, and visible words make each destination clear.
@@ -81,7 +81,7 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
 - **Shared layout within each app.** Every route uses its app's own shared shell, topbar, page header, and primary app navigation. Keep those components in the shared layout and pass each route's title, controls, and main content into it. Content sections may still have their own headings, contextual headers, and local navigation such as tabs. Apps choose their own components and appearance while using the same browser checks.
 - **Order.** Keep Back where UI-01 requires it and the product mark in shared shell chrome. Keep desktop breadcrumbs in a consistent context position. In the page row, place the title, its optional info icon, and then the primary selectors. Match visible slot anchors within 1 CSS px on both axes at the same viewport, theme, and locale. Keep title and chrome anchors stable when optional items appear or the title wraps.
 - **Phone layout.** Give the full title and required navigation space first. Let long titles wrap and keep primary selector labels readable at 360 and 390 CSS px. Keep the page within the viewport. Use the same sizing, spacing, radius, type, and theme treatment for comparable selectors. Keep phone hit areas at least 44 × 44 CSS px per UI-16.
-- **Explanation and freshness.** Put the explanation behind one small, accessibly named info icon beside the title, or at the bottom of the page. Show freshness next to the data it describes or in a page-level status area per UI-05 and UI-20. Keep standalone About, status, and other secondary actions out of the page row and any topbar overflow.
+- **Explanation and freshness.** Put the explanation behind one small, accessibly named info icon beside the title, or at the bottom of the page. Put page-wide “Updated …” text inline in the topbar. A separate freshness row above content takes space from the page. Keep metric-specific freshness next to its data and exact UTC in diagnostic tooltips per UI-20. Keep standalone About and other secondary actions with the content they affect.
 - **Filter actions.** Offer Clear or Reset inside its associated filter control or menu only when that filter differs from default. Clearing restores that filter's default and makes the action disappear. Open selector disclosures from named controls and support Escape to dismiss them. Keep other secondary controls with the page content they affect.
 
 ### Icons and labels
@@ -118,8 +118,10 @@ Use English as the default at `/...` with `<html lang="en-US">` and mirrored Chi
 For every UX defect found by the owner, QA, a reviewer, or any lane, ship all three in the same batch.
 
 - Update the applicable numbered rule or add one when needed. Give it a one-line **Why** grounded in mobile comfort.
-- Add an automated check in the product repository that enforces the rule.
+- Add or extend an automated check that enforces the rule. Bind a shared check in each applicable product’s browser gate when the behavior is common across apps.
 - Cite the rule ID in the PR.
+
+Run the [owner-screen browser checks](../checks/ui/README.md#owner-screen-checks) for UI-05, UI-09, UI-14, UI-19, and page freshness under UI-25.
 
 ## 3. Why
 

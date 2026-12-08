@@ -286,7 +286,7 @@ export async function assertTopbarContents(page, {
       if (box.width > 1 && box.height > 1) return text.textContent.trim();
     }
     return null;
-  }, [...chromeSelectors, slot('title'), slot('info'), '[data-ui-topbar-selector]', '[role="menu"]', '[role="listbox"]', 'svg'].join(', '));
+  }, [...chromeSelectors, slot('title'), slot('info'), '[data-ui-topbar-selector]', '[data-ui-freshness="page"]', '[role="menu"]', '[role="listbox"]', 'svg'].join(', '));
   assert(!strayText, `${rule} text outside the page title and primary selectors: ${strayText}`);
 
   if (await info.count()) {
@@ -506,4 +506,278 @@ export async function assertBottomBarClearance(bar, {
     failures.map(([key, target]) =>
       `${key} measured ${metrics[key] ?? 'missing'}, expected ${target} ± ${gapTolerance} CSS px`).join('; '));
   return { ...metrics, source, inset, expected };
+}
+
+// Each fixture binds the request made by the app's ordinary load or refresh.
+// Keep it pending until the assertion has observed the actual browser state.
+async function withHeldRefreshes(page, run) {
+  const pending = new Set();
+  try {
+    await run(async ({ url, start }) => {
+      const captured = Promise.withResolvers();
+      let request;
+      const capture = (route) => {
+        request = route;
+        captured.resolve();
+      };
+      const cancel = async () => {
+        await page.unroute(url, capture);
+        if (request) await request.abort();
+      };
+      await page.route(url, capture, { times: 1 });
+      pending.add(cancel);
+      const timer = setTimeout(() => captured.reject(new Error(`No refresh request matched ${url}`)), 5000);
+      try {
+        await Promise.all([captured.promise, start()]);
+      } finally {
+        clearTimeout(timer);
+      }
+      return async (reply) => {
+        await request.fulfill(reply);
+        pending.delete(cancel);
+      };
+    });
+  } finally {
+    await Promise.all([...pending].map((cancel) => cancel()));
+  }
+}
+
+// Read after DOM changes and at paint boundaries so a value that disappears
+// and returns before the next Playwright assertion can still fail the journey.
+function startRefreshObservation({ selector, kind, allowed = [], unavailable }) {
+  let violation;
+  let frame;
+  const visible = (css) => [...document.querySelectorAll(css)].filter((node) =>
+    node.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+    node.getBoundingClientRect().width > 0 && node.getBoundingClientRect().height > 0);
+  const read = () => {
+    const elements = visible(selector);
+    if (kind === 'progress' && elements.length !== 1) {
+      violation ??= 'progress line disappeared with requests pending';
+    }
+    if (kind === 'value') {
+      const text = elements.map((node) => node.innerText.trim()).join(' ');
+      if (elements.length !== 1 || !allowed.includes(text) || visible(unavailable).length > 0) {
+        violation ??= `expected a retained value and no unavailable state, saw ${JSON.stringify(text)}`;
+      }
+    }
+    if (kind === 'initial' && elements.length) {
+      violation ??= 'unavailable appeared before the first request failed';
+    }
+  };
+  const tick = () => {
+    read();
+    frame = requestAnimationFrame(tick);
+  };
+  const observer = new MutationObserver(read);
+  observer.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+  tick();
+  return () => {
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+    return violation;
+  };
+}
+
+async function observeRefresh(page, options) {
+  const stop = await page.evaluateHandle(startRefreshObservation, options);
+  return async () => {
+    try {
+      return await stop.evaluate((read) => read());
+    } finally {
+      await stop.dispose();
+    }
+  };
+}
+
+async function observePaints(page) {
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+async function requireText(locator, expected, message) {
+  await visibleBox(locator, message);
+  assert.equal((await locator.innerText()).trim(), expected, message);
+}
+
+export async function assertRefreshKeepsValue(page, {
+  value, stale, unavailable, firstValue, recoveredValue, load, refresh, initialReply, recoveryReply,
+}) {
+  const rule = 'UI-09';
+  const failure = { status: 503 };
+  const valueLabel = page.locator(value);
+  const staleLabel = page.locator(stale).and(page.locator(':visible'));
+  const unavailableLabel = page.locator(unavailable).and(page.locator(':visible'));
+  const displayedValue = (expected) => valueLabel.filter({
+    hasText: new RegExp(`^\\s*${RegExp.escape(expected)}\\s*$`),
+  });
+  await withHeldRefreshes(page, async (hold) => {
+    let release = await hold(load);
+    await release(initialReply);
+    await displayedValue(firstValue).waitFor({ state: 'visible' });
+    await requireText(valueLabel, firstValue, `${rule} expected the seeded value`);
+    assert.equal(await unavailableLabel.count() + await staleLabel.count(), 0,
+      `${rule} unexpected stale or unavailable state after initial success`);
+
+    let stop = await observeRefresh(page, { selector: value, kind: 'value', allowed: [firstValue], unavailable });
+    try {
+      release = await hold(refresh);
+      await observePaints(page);
+      await requireText(valueLabel, firstValue, `${rule} pending refresh lost the last good value`);
+      assert.equal(await unavailableLabel.count(), 0, `${rule} unavailable during pending refresh`);
+      await release(failure);
+      await staleLabel.waitFor({ state: 'visible' });
+      await requireText(valueLabel, firstValue, `${rule} failed refresh lost the last good value`);
+      assert.equal(await unavailableLabel.count(), 0, `${rule} unavailable despite a prior value`);
+    } finally {
+      const violation = await stop();
+      assert(!violation, `${rule} ${violation}`);
+    }
+
+    stop = await observeRefresh(page, {
+      selector: value, kind: 'value', allowed: [firstValue, recoveredValue], unavailable,
+    });
+    try {
+      release = await hold(refresh);
+      await observePaints(page);
+      await requireText(valueLabel, firstValue, `${rule} pending recovery lost the last good value`);
+      await release(recoveryReply);
+      await displayedValue(recoveredValue).waitFor({ state: 'visible' });
+      await staleLabel.waitFor({ state: 'hidden' });
+      assert.equal(await unavailableLabel.count(), 0, `${rule} unavailable after recovery`);
+    } finally {
+      const violation = await stop();
+      assert(!violation, `${rule} ${violation}`);
+    }
+
+    await page.addInitScript(`window.__onsagerStopInitialObservation =
+      (${startRefreshObservation})(${JSON.stringify({ selector: unavailable, kind: 'initial' })});`);
+    release = await hold(load);
+    try {
+      await observePaints(page);
+      assert.equal(await unavailableLabel.count(), 0, `${rule} unavailable during first load`);
+      assert.equal(await staleLabel.count(), 0, `${rule} stale state without a prior value`);
+    } finally {
+      const violation = await page.evaluate(() => window.__onsagerStopInitialObservation());
+      assert(!violation, `${rule} ${violation}`);
+    }
+    await release(failure);
+    await unavailableLabel.waitFor({ state: 'visible' });
+    assert.equal(await staleLabel.count(), 0, `${rule} initial failure marked nonexistent data stale`);
+  });
+}
+
+export async function assertTopbarFreshness(page, {
+  bar = page.locator('[data-ui-topbar]'),
+  content = page.getByRole('main'),
+  updatedText = /^Updated(?:\s|…)/iu,
+} = {}) {
+  const rule = 'UI-25';
+  const row = await visibleBox(bar, `${rule} expected one visible topbar`);
+  const title = await visibleBox(bar.locator(slot('title')), `${rule} expected the page title`);
+  const main = await visibleBox(content, `${rule} expected substantive content`);
+  const freshness = bar.locator('[data-ui-freshness="page"]').and(bar.getByText(updatedText));
+  const update = await readableLabel(freshness, `${rule} page freshness belongs in the topbar`);
+  assert(update.x >= row.x - tolerance && update.x + update.width <= row.x + row.width + tolerance &&
+    update.y >= row.y - tolerance && update.y + update.height <= row.y + row.height + tolerance &&
+    update.y < title.y + title.height && title.y < update.y + update.height,
+  `${rule} page freshness must share the title row`);
+
+  for (const candidate of await page.getByText(updatedText).all()) {
+    if (await candidate.and(bar.locator('*')).count()) continue;
+    const aboveContent = await candidate.evaluate((node, top) => {
+      const box = node.getBoundingClientRect();
+      return node.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+        !node.closest('[role="tooltip"]') && box.top < top && box.height > 0;
+    }, main.y);
+    assert(!aboveContent, `${rule} standalone freshness row above content`);
+  }
+  assert.equal(await page.locator('[data-ui-freshness="page"]:visible').count(), 1,
+    `${rule} expected one page freshness label`);
+}
+
+export async function assertRefreshProgress(page, {
+  progress, bar = page.locator('[data-ui-topbar]'), first, second,
+}) {
+  const rule = 'UI-14';
+  const line = page.locator(progress);
+  async function checkLine() {
+    const box = await visibleBox(line, `${rule} missing progress line with requests pending`);
+    const topbar = await visibleBox(bar, `${rule} expected one visible topbar`);
+    const painted = await line.evaluate((node) => {
+      const style = getComputedStyle(node);
+      return style.backgroundImage !== 'none' ||
+        (style.backgroundColor !== 'transparent' && style.backgroundColor !== 'rgba(0, 0, 0, 0)') ||
+        (node.matches('progress') && style.appearance !== 'none');
+    });
+    assert(painted, `${rule} refresh progress line has no visible paint`);
+    assert(box.height <= 4 && box.width > box.height &&
+      Math.min(Math.abs(box.y), Math.abs(box.y - topbar.y)) <= tolerance,
+    `${rule} refresh progress must be a thin line at the top`);
+    const moves = await line.evaluate((node) => matchMedia('(prefers-reduced-motion: reduce)').matches &&
+      node.getAnimations({ subtree: true }).some((animation) => animation.playState === 'running'));
+    assert(!moves, `${rule} refresh progress moves with reduced motion enabled`);
+  }
+  await withHeldRefreshes(page, async (hold) => {
+    assert(!await line.isVisible(), `${rule} progress is visible while idle`);
+    const releaseFirst = await hold(first);
+    await observePaints(page);
+    await checkLine();
+    const stop = await observeRefresh(page, { selector: progress, kind: 'progress' });
+    let releaseSecond;
+    try {
+      releaseSecond = await hold(second);
+      await checkLine();
+      await releaseFirst(first.reply);
+      await first.settled();
+      await observePaints(page);
+      await checkLine();
+    } finally {
+      const violation = await stop();
+      assert(!violation, `${rule} ${violation}`);
+    }
+    await releaseSecond(second.reply);
+    await second.settled();
+    await line.waitFor({ state: 'hidden' });
+  });
+}
+
+export async function assertOwnerContent(page, { announcements, title, sentinels }) {
+  const rule = 'UI-19';
+  const accessible = await page.locator('body').ariaSnapshot();
+  for (const sentinel of sentinels) {
+    const matches = await page.getByText(sentinel, { exact: false }).all();
+    const visible = await Promise.all(matches.map((match) => match.evaluate((node) => {
+      const disclosure = node.closest('details:not([open])');
+      if (disclosure && node !== disclosure && !disclosure.querySelector(':scope > summary')?.contains(node)) return false;
+      return node.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true });
+    })));
+    assert(!visible.includes(true) && !accessible.includes(sentinel),
+      `${rule} owner content exposes ${JSON.stringify(sentinel)}`);
+  }
+
+  const summaries = announcements.and(page.locator(':visible'));
+  if (!await summaries.count()) return;
+  await requireText(summaries, title, `${rule} expected one plain announcement title`);
+  const expanded = await summaries.evaluate((node) => Boolean(
+    node.matches('details[open], [aria-expanded="true"]') ||
+      node.querySelector('details[open], [aria-expanded="true"]'),
+  ));
+  assert(!expanded, `${rule} owner announcement is expanded`);
+}
+
+export async function assertStatusIcon(page, {
+  status, warning, neutralMessage = 'Nothing needs you', attentionMessage, showAttention,
+}) {
+  const rule = 'UI-05';
+  const warnings = status.locator(warning);
+  const message = (text) => page.getByText(text, { exact: true }).and(status.or(status.locator('*')));
+  await visibleBox(message(neutralMessage), `${rule} expected the neutral message`);
+  assert.equal(await warnings.and(page.locator(':visible')).count(), 0,
+    `${rule} neutral status shows a warning icon`);
+
+  await showAttention();
+  await message(attentionMessage).waitFor({ state: 'visible' });
+  await visibleBox(warnings, `${rule} attention status needs its matching icon`);
+  assert.equal(await message(neutralMessage).and(page.locator(':visible')).count(), 0,
+    `${rule} neutral message remains alongside attention`);
 }
