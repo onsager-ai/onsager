@@ -2,14 +2,14 @@
 
 ## Geometry and output
 
-Marks use a `32×32` viewBox with active geometry inside the `2..30` area and a 2 px outer margin. Use sharp rectangles (`rx="0"`), no text, and keep SVG files at or below 1 KB. The standard core-and-perimeter grammar uses the exact `10×10` core rectangle at `(11,11)`. Perimeter bars and nodes are 4 px thick and keep 5 px clearance from the core. Check that the silhouette remains legible at 16 px.
+Marks use a `32×32` viewBox with active geometry inside the `2..30` area and a 2 px outer margin. Use sharp rectangles (`rx="0"`), no text, and keep SVG files at or below 550 B. The standard core-and-perimeter grammar uses the exact `10×10` core rectangle at `(11,11)`. Perimeter bars and nodes are 4 px thick and keep 5 px clearance from the core. Radial spoke bars may be `4×7` or `7×4` with at least 2 px clearance from the core. Check that the silhouette remains legible at 16 px.
 
-Use only `#111111` for light marks and `#f2f2f2` for dark marks. Lockups and clean symbol-only SVGs use `fill="currentColor"`. Adaptive favicons set `:root { color: #111111; }` and use `@media (prefers-color-scheme: dark)` to set `:root { color: #f2f2f2; }`.
+Use only `#111111` for light marks, `#f2f2f2` for dark marks, and `currentColor` for adaptable or symbol-only marks. Adaptive favicons set `:root { color: #111111; }` and use `@media (prefers-color-scheme: dark)` to set `:root { color: #f2f2f2; }`.
 
 ## Valid mark families
 
 1. **Core-and-perimeter marks (standard and generator target).** The mandatory `(11,11,10,10)` core is paired with 4–8 perimeter bars or nodes. Onsager AI, Agent Workbench, Ostrom, Duhem, Semon, Tolmap, and Kirzner use this family.
-2. **Bespoke monochrome marks (exception path).** A custom `32×32` geometric silhouette may replace the standard core-and-perimeter arrangement when the design requires it. It still follows the monochrome palette, `2..30` active area, 16 px legibility, and 1 KB SVG limit.
+2. **Bespoke monochrome marks (exception path).** A custom `32×32` geometric silhouette may replace the standard core-and-perimeter arrangement when the design requires it. It still follows the monochrome palette, `2..30` active area, 16 px legibility, and 550 B SVG limit.
 
 ## Reserved core-and-perimeter marks
 

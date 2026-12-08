@@ -1,6 +1,6 @@
 # Onsager monochrome mark generator
 
-This dependency-free Node ESM generator creates monochrome `32×32` SVG marks. Every mark has the mandatory `10×10` core at `(11,11)` and a 4–8 rectangle perimeter arrangement using sharp 4 px bars or nodes within `2..30`. Perimeter elements keep at least 5 px clearance from the core. SVG output has no text elements and stays within 1 KB.
+This dependency-free Node ESM generator creates monochrome `32×32` SVG marks. Every mark has the mandatory `10×10` core at `(11,11)` and a 4–8 rectangle perimeter arrangement using sharp 4 px bars or nodes within `2..30`. Perimeter elements keep at least 5 px clearance from the core, except radial spoke bars sized `4×7` or `7×4`, which keep at least 2 px clearance. SVG output has no text elements and stays within 550 B.
 
 ## Generate a mark
 

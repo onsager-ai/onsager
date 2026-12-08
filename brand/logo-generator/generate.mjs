@@ -33,11 +33,13 @@ function validRect(rect) {
   if (!Array.isArray(rect) || rect.length !== 4 || rect.some(v => !Number.isInteger(v))) return false;
   const [x, y, width, height] = rect;
   if (x < 2 || y < 2 || x + width > 30 || y + height > 30) return false;
-  if (width !== 4 && height !== 4) return false;
+  if (width < 4 || height < 4 || (width !== 4 && height !== 4)) return false;
   if (![x === 2, y === 2, x + width === 30, y + height === 30].some(Boolean)) return false;
   const gapX = Math.max(11 - (x + width), x - 21, 0);
   const gapY = Math.max(11 - (y + height), y - 21, 0);
-  return gapX >= 5 || gapY >= 5;
+  const isSpokeBar = (width === 4 && height === 7) || (width === 7 && height === 4);
+  const requiredClearance = isSpokeBar ? 2 : 5;
+  return gapX >= requiredClearance || gapY >= requiredClearance;
 }
 
 function validateRects(rects) {
@@ -87,7 +89,7 @@ function svgFor(name, rects, theme) {
   const fill = theme === 'auto' || theme === 'currentColor' ? 'currentColor' : theme === 'dark' ? DARK : LIGHT;
   const geometry = [CORE, ...rects].map(([x, y, width, height]) => `<rect x="${x}" y="${y}" width="${width}" height="${height}"/>`).join('');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="${label}">${style}<g fill="${fill}">${geometry}</g></svg>`;
-  if (Buffer.byteLength(svg, 'utf8') > 1024) throw new Error('Generated SVG exceeds 1024 bytes');
+  if (Buffer.byteLength(svg, 'utf8') > 550) throw new Error('Generated SVG exceeds 550 bytes');
   return svg;
 }
 

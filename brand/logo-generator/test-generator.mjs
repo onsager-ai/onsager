@@ -12,12 +12,14 @@ const signature = rects => JSON.stringify([...rects].map(rect => [...rect]).sort
   for (let i = 0; i < 4; i++) if (a[i] !== b[i]) return a[i] - b[i];
   return 0;
 }));
+const referenceFixtures = JSON.parse(await readFile(new URL('./reference-fixtures.json', import.meta.url), 'utf8'));
 const reservedSignatures = new Set(reserved.map(item => signature(item.rects)));
 assert.deepEqual(Object.keys(motifs), ['radial-hub', 'relay-bus', 'keystone-arch', 'cantilever-pavilion', 'twin-rails', 'corner-nodes', 'open-portal', 'staggered-bridge', 'tri-dock', 'split-frame', 'north-gate', 'south-gate']);
 
 function validateSvg(svg, theme) {
-  assert.ok(Buffer.byteLength(svg, 'utf8') <= 1024);
+  assert.ok(Buffer.byteLength(svg, 'utf8') <= 550);
   assert.ok(!/<text\b|<path\b|\brx=|\bstroke=/u.test(svg));
+  assert.match(svg, /viewBox="0 0 32 32"/u);
   const colorTokens = [...svg.matchAll(/#[\da-f]{3,8}/giu)].map(match => match[0].toLowerCase());
   assert.ok(colorTokens.every(token => ['#111111', '#f2f2f2'].includes(token)));
   const fills = [...svg.matchAll(/\bfill="([^"]+)"/gu)].map(match => match[1]);
@@ -33,11 +35,14 @@ function validateSvg(svg, theme) {
   assert.ok(rects.length >= 5 && rects.length <= 9);
   for (const [x, y, width, height] of rects.slice(1)) {
     assert.ok(x >= 2 && y >= 2 && x + width <= 30 && y + height <= 30);
+    assert.ok(width >= 4 && height >= 4);
     assert.ok(width === 4 || height === 4);
     assert.ok(x === 2 || y === 2 || x + width === 30 || y + height === 30);
     const gapX = Math.max(11 - (x + width), x - 21, 0);
     const gapY = Math.max(11 - (y + height), y - 21, 0);
-    assert.ok(gapX >= 5 || gapY >= 5);
+    const isSpokeBar = (width === 4 && height === 7) || (width === 7 && height === 4);
+    const requiredClearance = isSpokeBar ? 2 : 5;
+    assert.ok(gapX >= requiredClearance || gapY >= requiredClearance);
   }
 }
 
@@ -53,6 +58,15 @@ for (const [name, rects] of Object.entries(motifs)) {
   assert.equal(svg, generate({ name, motif: name }));
   assert.doesNotThrow(() => resolveRects({ name, rects }));
   assert.ok(!reservedSignatures.has(signature([CORE, ...resolveRects({ name, rects })])));
+}
+for (const fixture of referenceFixtures) {
+  const svg = generate({ name: fixture.name, motif: fixture.name });
+  validateSvg(svg, 'auto');
+  assert.match(svg, new RegExp(`viewBox="${fixture.viewBox}"`, 'u'));
+  const actualRects = [...svg.matchAll(/<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"\/>/gu)]
+    .map(match => match.slice(1).map(Number));
+  assert.deepEqual(actualRects, fixture.rects, fixture.name);
+  assert.ok(Buffer.byteLength(svg, 'utf8') <= fixture.maxBytes, fixture.name);
 }
 for (const rects of fallback) {
   const perimeter = new Set(rects.map(rect => JSON.stringify(rect)));
@@ -80,4 +94,4 @@ try {
   assert.ok((await readFile(join(temp, 'out', 'two', 'logo.svg'), 'utf8')).includes('currentColor'));
 } finally { await rm(temp, { recursive: true, force: true }); }
 
-console.log(`PASS: ${reserved.length} reserved marks, ${Object.keys(motifs).length} named motifs, ${fallback.length} fallback arrangements, four themes, XML, monochrome, determinism, collision rejection, manifest, geometry, and 1 KB limit`);
+console.log(`PASS: ${reserved.length} reserved marks, ${Object.keys(motifs).length} named motifs, ${fallback.length} fallback arrangements, four themes, XML, monochrome, determinism, collision rejection, manifest, geometry, and 550 B limit`);
