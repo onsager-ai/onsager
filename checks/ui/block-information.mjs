@@ -1,13 +1,37 @@
 const visible = (scope, selector) => scope.locator(selector).and(scope.locator(':visible'));
 
+function visibleText(element) {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  const texts = [];
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    let visible = true;
+    for (let ancestor = node.parentElement; ancestor; ancestor = ancestor.parentElement) {
+      const style = getComputedStyle(ancestor);
+      if (Number(style.opacity) === 0 || style.visibility === 'hidden' ||
+          style.clip !== 'auto' || style.clipPath !== 'none') {
+        visible = false;
+        break;
+      }
+      if (ancestor === element) break;
+    }
+    if (visible) texts.push(node.textContent);
+  }
+  return texts.join(' ').replace(/\s+/gu, ' ').trim();
+}
+
 function snapshot(elements) {
   return elements.flatMap((element) => {
     for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
-      if (Number(getComputedStyle(ancestor).opacity) === 0) return [];
+      const style = getComputedStyle(ancestor);
+      if (Number(style.opacity) === 0 || style.visibility === 'hidden' ||
+          style.clip !== 'auto' || style.clipPath !== 'none') return [];
     }
     const { height } = element.getBoundingClientRect();
+    const fullText = visibleText(element);
     return [{
-      text: element.innerText.replace(/\s+/gu, ' ').trim().slice(0, 180),
+      text: fullText.slice(0, 180),
+      fullText,
       element: element.localName + (element.id ? '#' + element.id : '') +
         [...element.classList].slice(0, 4).map((name) => '.' + name).join(''),
       height: Math.round(height * 10) / 10,
@@ -28,18 +52,19 @@ export async function checkBlockInformation(page, { states = [], metrics = [] })
     for (const block of await blocks.all()) {
       const [evidence] = await block.evaluateAll(snapshot);
       if (!evidence) continue;
+      const { fullText, ...observation } = evidence;
 
       const card = fullCard ? await block.evaluate((el, css) => el.matches(css), fullCard) : false;
       const explanation = reason instanceof RegExp
-        ? evidence.text.match(reason)?.[0] ?? ''
+        ? (fullText.match(reason)?.[0] ?? '')
         : reason ? (await visible(block, reason).evaluateAll(snapshot))
           .map(({ text }) => text).filter((text) => /[\p{L}\p{N}]/u.test(text)).join(' ') : '';
-      captured.push({ ...evidence, card, ...(state === 'unavailable' && { reason: explanation }) });
-      if (card || evidence.height > maxHeight) {
-        findings.push({ code: 'status-needs-compact-row', id, selector, state, maxHeight, card, ...evidence });
+      captured.push({ ...observation, card, ...(state === 'unavailable' && { reason: explanation }) });
+      if (card || observation.height > maxHeight) {
+        findings.push({ code: 'status-needs-compact-row', id, selector, state, maxHeight, card, ...observation });
       }
-      if (state === 'unavailable' && !explanation) {
-        findings.push({ code: 'unavailable-needs-visible-reason', id, selector, ...evidence });
+      if (state === 'unavailable' && !/[\p{L}\p{N}]/u.test(explanation)) {
+        findings.push({ code: 'unavailable-needs-visible-reason', id, selector, ...observation });
       }
     }
     observations.push({ id, selector, state, blocks: captured });
@@ -54,13 +79,14 @@ export async function checkBlockInformation(page, { states = [], metrics = [] })
     }
     if (blocks.length > 1) findings.push({ code: 'duplicate-metric', key, selector, blocks });
   }
-  const { pathname, hash } = new URL(page.url());
-  return { route: pathname + hash, viewport: page.viewportSize(), observations, findings };
+  const { pathname, search, hash } = new URL(page.url());
+  return { route: pathname + search + hash, viewport: page.viewportSize(), observations, findings };
 }
 
 // The product supplies its installed browser and candidate URL. This driver is
 // also usable as a cli/invoke command, with its JSON recorded on stdout.
 export async function runBlockInformation(browserType, cases) {
+  if (!Array.isArray(cases) || cases.length === 0) throw new Error('At least one block information case is required');
   const browser = await browserType.launch();
   try {
     const results = [];
@@ -76,7 +102,8 @@ export async function runBlockInformation(browserType, cases) {
       }
     }
     console.log(JSON.stringify(results));
-    process.exitCode = Number(results.some(({ findings }) => findings.length > 0));
+    if (results.some(({ findings }) => findings.length > 0)) process.exitCode = 1;
+    return results;
   } finally {
     await browser.close();
   }

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { describe, test, before, after } from 'node:test';
 import { chromium, webkit } from 'playwright';
-import { checkBlockInformation } from './block-information.mjs';
+import { checkBlockInformation, runBlockInformation } from './block-information.mjs';
 import {
   assertBottomBarClearance, assertIcons, assertMobileTabs, assertRouteCoverage,
   assertOwnerContent, assertRefreshKeepsValue, assertRefreshProgress, assertSharedShell, assertStatusIcon,
@@ -233,6 +233,64 @@ for (const engine of [chromium, webkit]) {
           }
         });
     }
+
+    ownerCase('block information regex reasons require visible alphanumeric text and search the full text', async (page) => {
+      await page.setContent(`<style>.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); clip-path:inset(50%); }
+        .transparent { opacity:0 }</style><main>
+        <p class="missing">Spend unavailable.</p>
+        <p class="hidden">Spend unavailable <span class="transparent">Late billing sync</span></p>
+        <p class="sr">Spend unavailable <span class="sr-only">Late billing sync</span></p>
+        <p class="punctuation">Spend unavailable <span>!!!</span></p>
+        <p class="long">Spend unavailable ${'x'.repeat(190)} Late billing sync</p>
+      </main>`);
+      const run = (selector, reason, required = false) => checkBlockInformation(page, {
+        states: [{ id: selector, selector: `.${selector}`, state: 'unavailable', maxHeight: 48, reason, required }],
+      });
+      for (const selector of ['missing', 'hidden', 'sr', 'punctuation']) {
+        const { findings } = await run(selector, /(?:Late billing sync|!!!)/);
+        assert.deepEqual(findings.map(({ code }) => code), ['unavailable-needs-visible-reason']);
+      }
+      assert.deepEqual((await run('long', /Late billing sync/)).findings, []);
+      const missing = await checkBlockInformation(page, { states: [{ id: 'required', selector: '.absent', state: 'empty', maxHeight: 48, required: true }] });
+      assert.deepEqual(missing.findings.map(({ code }) => code), ['required-binding-missing']);
+      assert.deepEqual((await checkBlockInformation(page, { states: [{ id: 'required', selector: '.long', state: 'empty', maxHeight: 48, required: true }] })).findings, []);
+      await page.locator('main').evaluate((main) => main.insertAdjacentHTML('beforeend',
+        '<p class="metric">3 requests</p><p class="metric sr-only">3 requests</p>'));
+      const metrics = await checkBlockInformation(page, { metrics: [{ key: 'requests', selector: '.metric', required: true }] });
+      assert.deepEqual(metrics.findings, []);
+      assert.equal(metrics.observations[0].blocks.length, 1);
+      await page.evaluate(() => history.replaceState(null, '', '/report?range=7d#totals'));
+      assert.equal((await checkBlockInformation(page, {})).route, '/report?range=7d#totals');
+    });
+
+    test('runBlockInformation rejects empty cases and preserves prior nonzero exit code on success', async () => {
+      await assert.rejects(runBlockInformation({}, []), /At least one block information case/);
+      const prior = process.exitCode;
+      const fakeBrowser = {
+        async launch() {
+          return {
+            async newPage() {
+              return {
+                async goto() { return { ok: () => true }; },
+                locator() { return { waitFor: async () => {} }; },
+                async close() {},
+                url: () => 'https://example.test/ok',
+                viewportSize: () => ({ width: 390, height: 800 }),
+              };
+            },
+            async close() {},
+          };
+        },
+      };
+      try {
+        process.exitCode = 7;
+        const results = await runBlockInformation(fakeBrowser, [{ url: 'https://example.test/ok', ready: 'body' }]);
+        assert.equal(results.length, 1);
+        assert.equal(process.exitCode, 7);
+      } finally {
+        process.exitCode = prior;
+      }
+    });
 
     for (const [defect, reason] of [
       ['', null],
