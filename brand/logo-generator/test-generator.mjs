@@ -18,7 +18,8 @@ assert.deepEqual(Object.keys(motifs), ['radial-hub', 'relay-bus', 'keystone-arch
 
 function validateSvg(svg, theme) {
   assert.ok(Buffer.byteLength(svg, 'utf8') <= 550);
-  assert.ok(!/<text\b|<path\b|\brx=|\bstroke=/u.test(svg));
+  assert.ok(!/<text\b|\brx=|\bstroke=/u.test(svg));
+  assert.ok(!/\b(?:width|height)\s*:\s*\d+(?:\.\d+)?\s*(?:;|\})/u.test(svg), 'SVG styles must not use unitless width or height');
   assert.match(svg, /viewBox="0 0 32 32"/u);
   const colorTokens = [...svg.matchAll(/#[\da-f]{3,8}/giu)].map(match => match[0].toLowerCase());
   assert.ok(colorTokens.every(token => ['#111111', '#f2f2f2'].includes(token)));
@@ -30,11 +31,22 @@ function validateSvg(svg, theme) {
   } else if (theme === 'currentColor') assert.match(svg, /<g fill="currentColor">/u);
   else assert.match(svg, new RegExp(`<g fill="${theme === 'dark' ? '#f2f2f2' : '#111111'}">`, 'u'));
   execFileSync('python3', ['-c', 'import sys,xml.etree.ElementTree as E; E.fromstring(sys.stdin.read())'], { input: svg });
-  const rects = [...svg.matchAll(/<rect x="(\d+)" y="(\d+)"(?: width="(\d+)" height="(\d+)")?\/>/gu)]
-    .map(match => [Number(match[1]), Number(match[2]), Number(match[3] ?? 4), Number(match[4] ?? 4)]);
-  assert.ok(rects.some(rect => JSON.stringify(rect) === JSON.stringify(CORE)));
-  assert.ok(rects.length >= 5 && rects.length <= 9);
-  for (const [x, y, width, height] of rects.slice(1)) {
+  const rectTags = [...svg.matchAll(/<rect\b[^>]*\/>/gu)].map(match => match[0]);
+  const rects = rectTags.map(tag => {
+    const attributes = Object.fromEntries([...tag.matchAll(/\b(x|y|width|height)="(\d+)"/gu)].map(match => [match[1], Number(match[2])]));
+    for (const attribute of ['x', 'y', 'width', 'height']) assert.ok(attribute in attributes, `rect must specify ${attribute}: ${tag}`);
+    return [attributes.x, attributes.y, attributes.width, attributes.height];
+  });
+  const paths = [...svg.matchAll(/<path d="([^"]+)"\/>/gu)].map(match => match[1]);
+  const pathRects = paths.flatMap(path => {
+    const commands = [...path.matchAll(/M(\d+) (\d+)h4v4h-4z/gu)];
+    assert.equal(commands.map(command => command[0]).join(''), path, 'path must contain only explicit fallback 4×4 squares');
+    return commands.map(([, x, y]) => [Number(x), Number(y), 4, 4]);
+  });
+  const geometry = [...rects, ...pathRects];
+  assert.ok(geometry.some(rect => JSON.stringify(rect) === JSON.stringify(CORE)));
+  assert.ok(geometry.length >= 5 && geometry.length <= 9);
+  for (const [x, y, width, height] of geometry.filter(rect => JSON.stringify(rect) !== JSON.stringify(CORE))) {
     assert.ok(x >= 2 && y >= 2 && x + width <= 30 && y + height <= 30);
     assert.ok(width >= 4 && height >= 4);
     assert.ok(width === 4 || height === 4);
@@ -64,8 +76,11 @@ for (const fixture of referenceFixtures) {
   const svg = generate({ name: fixture.name, motif: fixture.name });
   validateSvg(svg, 'auto');
   assert.match(svg, new RegExp(`viewBox="${fixture.viewBox}"`, 'u'));
-  const actualRects = [...svg.matchAll(/<rect x="(\d+)" y="(\d+)"(?: width="(\d+)" height="(\d+)")?\/>/gu)]
-    .map(match => [Number(match[1]), Number(match[2]), Number(match[3] ?? 4), Number(match[4] ?? 4)]);
+  const actualRects = [...svg.matchAll(/<rect\b[^>]*\/>/gu)].map(match => {
+    const attributes = Object.fromEntries([...match[0].matchAll(/\b(x|y|width|height)="(\d+)"/gu)].map(attribute => [attribute[1], Number(attribute[2])]));
+    for (const attribute of ['x', 'y', 'width', 'height']) assert.ok(attribute in attributes, `rect must specify ${attribute}`);
+    return [attributes.x, attributes.y, attributes.width, attributes.height];
+  });
   const sortRects = rects => [...rects].sort((a, b) => {
     for (let i = 0; i < 4; i++) if (a[i] !== b[i]) return a[i] - b[i];
     return 0;
@@ -74,18 +89,38 @@ for (const fixture of referenceFixtures) {
   assert.deepEqual(sortRects(actualRects.slice(1)), sortRects(fixture.rects.slice(1)), `${fixture.name} exact perimeter`);
   assert.ok(Buffer.byteLength(svg, 'utf8') <= fixture.maxBytes, fixture.name);
 }
-for (const rects of fallback) {
+for (const [fallbackIndex, rects] of fallback.entries()) {
   const perimeter = new Set(rects.map(rect => JSON.stringify(rect)));
   assert.ok(rects.every(([x, y, width, height]) => perimeter.has(JSON.stringify([28 - x, 28 - y, width, height]))));
-  for (const theme of ['light', 'dark', 'auto']) validateSvg(generate({ name: 'Fallback', rects, theme }), theme);
-  assert.doesNotThrow(() => resolveRects({ name: 'Fallback', rects }));
+  let name = `Fallback ${fallbackIndex}`;
+  for (let candidate = 0; JSON.stringify(resolveRects({ name })) !== JSON.stringify(rects); candidate++) name = `Fallback ${fallbackIndex} ${candidate}`;
+  for (const theme of ['light', 'dark', 'auto']) {
+    const svg = generate({ name, theme });
+    validateSvg(svg, theme);
+    assert.ok(Buffer.byteLength(svg, 'utf8') <= 550);
+    const path = svg.match(/<path d="([^"]+)"\/>/u)?.[1];
+    assert.ok(path, `${theme} fallback must use explicit SVG path geometry`);
+    const actualPerimeter = [...path.matchAll(/M(\d+) (\d+)h4v4h-4z/gu)].map(([, x, y]) => [Number(x), Number(y), 4, 4]);
+    assert.deepEqual(actualPerimeter.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3]), [...rects].sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3]), `${theme} exact fallback perimeter`);
+    assert.deepEqual([...svg.matchAll(/<rect\b[^>]*\/>/gu)].map(match => {
+      const attrs = Object.fromEntries([...match[0].matchAll(/\b(x|y|width|height)="(\d+)"/gu)].map(attribute => [attribute[1], Number(attribute[2])]));
+      return [attrs.x, attrs.y, attrs.width, attrs.height];
+    }), [CORE], `${theme} exact fallback core`);
+  }
+  assert.deepEqual(resolveRects({ name }), rects);
   assert.ok(!reservedSignatures.has(signature([CORE, ...rects])));
 }
 for (const item of reserved) {
   assert.throws(() => generate({ name: 'Custom', rects: item.rects }), /reserved/u, item.name);
   const fallbackSvg = generate({ name: item.name });
-  const fallbackGeometry = [...fallbackSvg.matchAll(/<rect x="(\d+)" y="(\d+)"(?: width="(\d+)" height="(\d+)")?\/>/gu)]
-    .map(match => [Number(match[1]), Number(match[2]), Number(match[3] ?? 4), Number(match[4] ?? 4)]);
+  const fallbackGeometry = [...fallbackSvg.matchAll(/<rect\b[^>]*\/>/gu)].map(match => {
+    const attributes = Object.fromEntries([...match[0].matchAll(/\b(x|y|width|height)="(\d+)"/gu)].map(attribute => [attribute[1], Number(attribute[2])]));
+    for (const attribute of ['x', 'y', 'width', 'height']) assert.ok(attribute in attributes, `rect must specify ${attribute}`);
+    return [attributes.x, attributes.y, attributes.width, attributes.height];
+  });
+  for (const [, path] of fallbackSvg.matchAll(/<path d="([^"]+)"\/>/gu)) {
+    fallbackGeometry.push(...[...path.matchAll(/M(\d+) (\d+)h4v4h-4z/gu)].map(([, x, y]) => [Number(x), Number(y), 4, 4]));
+  }
   assert.ok(!reservedSignatures.has(signature(fallbackGeometry)), item.name);
 }
 assert.throws(() => generate({ name: 'Bad theme', theme: 'blue' }), /Theme/u);

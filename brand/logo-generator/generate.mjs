@@ -81,21 +81,18 @@ function escapeXml(value) {
   return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;');
 }
 
-function svgFor(name, rects, theme) {
+function svgFor(name, rects, theme, fallbackMark = false) {
   const label = escapeXml(name);
-  const squarePerimeter = rects.every(([, , width, height]) => width === 4 && height === 4);
   const colorStyle = theme === 'auto'
     ? `:root{color:${LIGHT}}@media(prefers-color-scheme:dark){:root{color:${DARK}}}`
     : '';
-  const style = colorStyle || squarePerimeter
-    ? `<style>${colorStyle}${squarePerimeter ? 'g>rect:not(:first-child){width:4;height:4}' : ''}</style>`
-    : '';
+  const style = colorStyle ? `<style>${colorStyle}</style>` : '';
   const fill = theme === 'auto' || theme === 'currentColor' ? 'currentColor' : theme === 'dark' ? DARK : LIGHT;
-  const geometry = [CORE, ...rects].map(([x, y, width, height], index) =>
-    squarePerimeter && index > 0
-      ? `<rect x="${x}" y="${y}"/>`
-      : `<rect x="${x}" y="${y}" width="${width}" height="${height}"/>`
-  ).join('');
+  const core = `<rect x="${CORE[0]}" y="${CORE[1]}" width="${CORE[2]}" height="${CORE[3]}"/>`;
+  const perimeter = fallbackMark
+    ? `<path d="${rects.map(([x, y]) => `M${x} ${y}h4v4h-4z`).join('')}"/>`
+    : rects.map(([x, y, width, height]) => `<rect x="${x}" y="${y}" width="${width}" height="${height}"/>`).join('');
+  const geometry = core + perimeter;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-label="${label}">${style}<g fill="${fill}">${geometry}</g></svg>`;
   if (Buffer.byteLength(svg, 'utf8') > 550) throw new Error('Generated SVG exceeds 550 bytes');
   return svg;
@@ -109,7 +106,7 @@ function validateInput(name, role, theme) {
 
 export function generate({ name, role, motif, rects, theme = 'auto' }) {
   validateInput(name, role, theme);
-  return svgFor(name, resolveRects({ name, role, motif, rects }), theme);
+  return svgFor(name, resolveRects({ name, role, motif, rects }), theme, motif === undefined && rects === undefined);
 }
 
 export async function generateFiles({ name, role, motif, rects, out = '.', theme = 'auto', png = false }) {
@@ -118,7 +115,7 @@ export async function generateFiles({ name, role, motif, rects, out = '.', theme
   await mkdir(dir, { recursive: true });
   const selected = resolveRects({ name, role, motif, rects });
   const filename = theme === 'auto' || theme === 'currentColor' ? 'logo.svg' : `logo-${theme}.svg`;
-  await writeFile(join(dir, filename), svgFor(name, selected, theme));
+  await writeFile(join(dir, filename), svgFor(name, selected, theme, motif === undefined && rects === undefined));
   if (png) await renderPng(dir, name, selected);
 }
 
