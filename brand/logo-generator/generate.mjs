@@ -83,7 +83,7 @@ function escapeXml(value) {
 
 function perimeterGeometry(rects, compact = false) {
   return compact
-    ? `<path d="${rects.map(([x, y]) => `M${x} ${y}h4v4h-4z`).join('')}"/>`
+    ? `<path d="${rects.map(([x, y, width, height]) => `M${x} ${y}h${width}v${height}h-${width}z`).join('')}"/>`
     : rects.map(([x, y, width, height]) => `<rect x="${x}" y="${y}" width="${width}" height="${height}"/>`).join('');
 }
 
