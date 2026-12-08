@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { describe, test, before, after } from 'node:test';
 import { chromium, webkit } from 'playwright';
+import { checkBlockInformation, runBlockInformation } from './block-information.mjs';
 import {
   assertBottomBarClearance, assertIcons, assertMobileTabs, assertRouteCoverage,
   assertOwnerContent, assertRefreshKeepsValue, assertRefreshProgress, assertSharedShell, assertStatusIcon,
@@ -176,6 +177,140 @@ for (const engine of [chromium, webkit]) {
         page.setDefaultTimeout(1500);
         await run(page);
       });
+    });
+
+    const blockBindings = {
+      states: [
+        { id: 'queue-empty', selector: '.empty', state: 'empty', maxHeight: 48, fullCard: '.card', required: true },
+        { id: 'checks-ok', selector: '.ok', state: 'ok', maxHeight: 48, required: true },
+        { id: 'delivery-unavailable', selector: '.unavailable', state: 'unavailable', maxHeight: 48,
+          reason: '.reason', required: true },
+        { id: 'inline-reason', selector: '.inline-reason', state: 'unavailable', maxHeight: 48,
+          reason: /Sync was paused/, required: true },
+      ],
+      metrics: [
+        { key: 'PRs/all/today', selector: '.today-prs', required: true },
+        { key: 'PRs/all/7d', selector: '.weekly-prs', required: true },
+        { key: 'PRs/mine/today', selector: '.my-prs', required: true },
+        { key: 'goals/all/today', selector: '.today-goals', required: true },
+      ],
+    };
+
+    for (const broken of [false, true]) {
+      ownerCase(`block information ${broken ? 'reports each browser regression' : 'accepts compact and distinct blocks'}`,
+        async (page) => {
+          await page.setContent(`<style>.tall { min-height: 80px } .transparent { opacity: 0 }</style>
+            <main>
+              <div class="empty ${broken ? 'card' : ''}">No items queued</div>
+              <div class="ok ${broken ? 'tall' : ''}">All checks passed</div>
+              <div class="unavailable ${broken ? 'tall' : ''}">Spend unavailable
+                <span class="reason">Billing sync is late</span></div>
+              ${broken ? '<p class="unavailable">Spend unavailable <span class="reason" hidden>hidden explanation</span></p>' : ''}
+              <p class="inline-reason">Delivery unavailable. Sync was paused.</p>
+              <section class="card tall"><h2>Attention</h2><a href="#decision">Approve the release</a></section>
+              <p class="today-prs">3 merged PRs today</p>
+              ${broken ? '<p class="today-prs">Today: 3 PRs landed</p>' : ''}
+              <p class="today-prs" hidden>Hidden duplicate</p>
+              <div class="transparent"><p class="today-prs">Transparent duplicate</p></div>
+              <p class="weekly-prs">3 merged PRs this week</p>
+              <p class="my-prs">3 of my PRs merged today</p>
+              <p class="today-goals">3 goals completed today</p>
+            </main>`);
+          const result = await checkBlockInformation(page, blockBindings);
+          assert.deepEqual(result.findings.map(({ code, id, key }) => [code, id ?? key]), broken ? [
+            ['status-needs-compact-row', 'queue-empty'],
+            ['status-needs-compact-row', 'checks-ok'],
+            ['status-needs-compact-row', 'delivery-unavailable'],
+            ['unavailable-needs-visible-reason', 'delivery-unavailable'],
+            ['duplicate-metric', 'PRs/all/today'],
+          ] : []);
+          const metric = result.observations.find(({ key }) => key === 'PRs/all/today');
+          assert.equal(metric.blocks.length, broken ? 2 : 1);
+          assert.ok(metric.blocks.every((block) => !('fullText' in block)));
+          const duplicate = result.findings.find(({ code }) => code === 'duplicate-metric');
+          assert.ok(!duplicate || duplicate.blocks.every((block) => !('fullText' in block)));
+          if (broken) {
+            assert.equal(result.findings[0].card, true);
+            assert.equal(result.findings[1].height, 80);
+            assert.deepEqual(result.findings.at(-1).blocks.map(({ text }) => text),
+              ['3 merged PRs today', 'Today: 3 PRs landed']);
+          }
+        });
+    }
+
+    ownerCase('block information regex reasons require visible alphanumeric text and search the full text', async (page) => {
+      await page.setContent(`<style>.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); clip-path:inset(50%); }
+        .transparent { opacity:0 } .long { font: 12px/16px sans-serif }</style><main>
+        <p class="missing">Spend unavailable.</p>
+        <p class="hidden">Spend unavailable <span class="transparent">Late billing sync</span></p>
+        <p class="display-hidden">Spend unavailable <span hidden>Late billing sync</span></p>
+        <p class="sr">Spend unavailable <span class="sr-only">Late billing sync</span></p>
+        <p class="punctuation">Spend unavailable <span>!!!</span></p>
+        <p class="long">Spend unavailable ${'little '.repeat(28)}Late billing sync</p>
+      </main>`);
+      const run = (selector, reason, required = false) => checkBlockInformation(page, {
+        states: [{ id: selector, selector: `.${selector}`, state: 'unavailable', maxHeight: 48, reason, required }],
+      });
+      for (const selector of ['missing', 'hidden', 'display-hidden', 'sr', 'punctuation']) {
+        const { findings } = await run(selector, /(?:Late billing sync|!!!)/);
+        assert.deepEqual(findings.map(({ code }) => code), ['unavailable-needs-visible-reason']);
+      }
+      assert.deepEqual((await run('long', /Late billing sync/)).findings, []);
+      const missing = await checkBlockInformation(page, { states: [{ id: 'required', selector: '.absent', state: 'empty', maxHeight: 48, required: true }] });
+      assert.deepEqual(missing.findings.map(({ code }) => code), ['required-binding-missing']);
+      assert.deepEqual((await checkBlockInformation(page, { states: [{ id: 'required', selector: '.long', state: 'empty', maxHeight: 48, required: true }] })).findings, []);
+      await page.locator('main').evaluate((main) => main.insertAdjacentHTML('beforeend',
+        '<p class="metric">3 requests</p><p class="metric sr-only">3 requests</p>'));
+      const metrics = await checkBlockInformation(page, { metrics: [{ key: 'requests', selector: '.metric', required: true }] });
+      assert.deepEqual(metrics.findings, []);
+      assert.equal(metrics.observations[0].blocks.length, 1);
+      await page.route('https://example.test/**', (route) => route.fulfill({ contentType: 'text/html', body: '<main></main>' }));
+      await page.goto('https://example.test/report?range=7d#totals');
+      assert.equal((await checkBlockInformation(page, {})).route, '/report?range=7d#totals');
+    });
+
+    test('runBlockInformation rejects empty cases and preserves prior nonzero exit codes', async () => {
+      await assert.rejects(runBlockInformation({}, []), /At least one block information case/);
+      const prior = process.exitCode;
+      const fakeBrowser = {
+        async launch() {
+          return {
+            async newPage() {
+              return {
+                async goto() { return { ok: () => true }; },
+                locator() {
+                  return { waitFor: async () => {}, and() { return this; }, evaluateAll: async () => [] };
+                },
+                async close() {},
+                url: () => 'https://example.test/ok',
+                viewportSize: () => ({ width: 390, height: 800 }),
+              };
+            },
+            async close() {},
+          };
+        },
+      };
+      try {
+        process.exitCode = 7;
+        const results = await runBlockInformation(fakeBrowser, [{ url: 'https://example.test/ok', ready: 'body' }]);
+        assert.equal(results.length, 1);
+        assert.equal(process.exitCode, 7);
+
+        const failingCase = {
+          url: 'https://example.test/ok',
+          ready: 'body',
+          metrics: [{ key: 'requests', selector: '.absent', required: true }],
+        };
+        const [failed] = await runBlockInformation(fakeBrowser, [failingCase]);
+        assert.deepEqual(failed.findings.map(({ code }) => code), ['required-binding-missing']);
+        assert.equal(process.exitCode, 7);
+
+        process.exitCode = 0;
+        await runBlockInformation(fakeBrowser, [failingCase]);
+        assert.equal(process.exitCode, 1);
+      } finally {
+        process.exitCode = prior;
+      }
     });
 
     for (const [defect, reason] of [

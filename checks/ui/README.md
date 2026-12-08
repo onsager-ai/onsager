@@ -50,6 +50,16 @@ Use the same imports and browser gate for owner-facing routes. The shared fixtur
 
 For the two refresh checks each request target is `{ url, start }`. Use an exact URL or Playwright URL matcher for the data request. `start` triggers the real UI action and must return while the response is held. Use a context with service workers blocked if they would otherwise intercept that fixture request. The response options have the same shape as Playwright's `route.fulfill`. Bind expected data and the settled signal from independently known fixture responses.
 
+### Information in rendered blocks
+
+Import [block-information.mjs](block-information.mjs) at a reviewed commit. Call `checkBlockInformation(page, { states, metrics })` after the product route and its data are ready. The result records the route, viewport, observed blocks, and findings. A gate must fail when findings are present.
+
+- A state binding supplies `id`, a Playwright `selector` that matches the entire rendered status-only block, a `state` of `empty`, `ok`, or `unavailable`, and a compact-row `maxHeight` in CSS px. Select known state presentations and leave blocks with useful data or a next action outside the selector. Use the optional `fullCard` CSS selector when card markup itself identifies a card. Unavailable states bind a relative `reason` selector for visible text that explains the cause, or a regular expression for the explanatory phrase when the status and its cause share one text node.
+- A metric binding supplies `key` and one `selector` covering all presentations of the same measure, scope and time window on that view. Use a separate binding for another period, population or unit. Duplicate findings point to both rendered locations even when their formats differ. The check ignores hidden copies.
+- Use `required: true` when the candidate fixture must render a matching state or metric. Bind the settled route separately so loading shells cannot pass. Exercise each expected state with seeded data or the gate’s normal release fixture.
+
+A product Duhem VD can call a product-owned Node command with `cli/invoke`. The command can call `runBlockInformation(browserType, cases)` with the installed Playwright engine and cases containing `url`, `ready`, `viewport`, `colorScheme`, and the bindings above. It emits JSON observations on stdout and exits 1 when any view has findings. Assert that its exit code is zero and retain the action outputs in the ordinary Duhem evidence.
+
 ### Ostrom
 
 Call the helpers from [`scripts/pwa-gate/journeys.mjs`](https://github.com/onsager-ai/ostrom/blob/main/scripts/pwa-gate/journeys.mjs) inside the existing `pwa-gate` Playwright contexts and run `bash scripts/pwa-gate/run.sh` with that gate's usual prerequisites. Pin the shared checkout in the gate and run it on every Ostrom pull request. Use real seeded routes for both themes at 360 and 390 px and desktop at 1280 px. The shared repository's fixture workflow runs independently of Ostrom's product gate.
