@@ -75,6 +75,8 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
   **Why** — People can tell which page they are on and reach its controls even on a narrow phone.
 - **UI-26 — Use meaningful icons and visible tab labels.** Choose one icon set per product. Lead page titles, section headings, navigation destinations, and menu items with a meaningful icon. Give each primary mobile tab a short visible label beside or below its icon that fits on one line at 390 CSS px. In the mobile tab bar, only the named More button for actual overflow may use an icon alone. See [Icons and labels](#icons-and-labels).\
   **Why** — Familiar shapes help people scan, and visible words make each destination clear.
+- **UI-27 — Each block adds information.** Keep a block on an owner screen only if it tells the owner something they cannot already see on that screen. Show each metric once per view. Give empty and all-clear states one concise status line. When UI-09 calls for an unavailable value, put the status and its plain-language reason together on one line. On Ostrom Home, show the pending decision count in the inbox without repeating it in a summary card. When the inbox is empty, use “Nothing needs you” as its single status line.\
+  **Why** — The owner can scan for new information on a phone without scrolling past repeated numbers or empty cards.
 
 ### Global topbar
 
