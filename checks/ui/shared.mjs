@@ -619,6 +619,7 @@ export async function assertRefreshKeepsValue(page, {
       `${rule} unexpected stale or unavailable state after initial success`);
 
     let stop = await observeRefresh(page, { selector: value, kind: 'value', allowed: [firstValue], unavailable });
+    let violation;
     try {
       release = await hold(refresh);
       await observePaints(page);
@@ -629,9 +630,9 @@ export async function assertRefreshKeepsValue(page, {
       await requireText(valueLabel, firstValue, `${rule} failed refresh lost the last good value`);
       assert.equal(await unavailableLabel.count(), 0, `${rule} unavailable despite a prior value`);
     } finally {
-      const violation = await stop();
-      assert(!violation, `${rule} ${violation}`);
+      violation = await stop();
     }
+    assert(!violation, `${rule} ${violation}`);
 
     stop = await observeRefresh(page, {
       selector: value, kind: 'value', allowed: [firstValue, recoveredValue], unavailable,
@@ -744,7 +745,24 @@ export async function assertRefreshProgress(page, {
 export async function assertOwnerContent(page, { announcements, title, sentinels }) {
   const rule = 'UI-19';
   const accessible = await page.locator('body').ariaSnapshot();
+  // Playwright's snapshot does not serialize accessible descriptions or every tooltip.
+  const metadata = await page.locator('[aria-describedby], [title]').evaluateAll((nodes) =>
+    nodes.flatMap((node) => {
+      const disclosure = node.closest('details:not([open])');
+      if (disclosure && node !== disclosure && !disclosure.querySelector(':scope > summary')?.contains(node)) return [];
+      if (!node.checkVisibility({ visibilityProperty: true })) return [];
+
+      const title = node.getAttribute('title') ?? '';
+      const descriptionIds = node.closest('[aria-hidden="true"], [inert]')
+        ? [] : (node.getAttribute('aria-describedby') ?? '').match(/\S+/g) ?? [];
+      const description = descriptionIds.map((id) => node.getRootNode().getElementById(id)?.textContent ?? '')
+        .join(' ').replace(/\s+/g, ' ').trim();
+      return [['title', title], ['aria-describedby', description]];
+    }));
   for (const sentinel of sentinels) {
+    for (const [source, text] of metadata) {
+      assert(!text.includes(sentinel), `${rule} owner content exposes ${JSON.stringify(sentinel)} in ${source}`);
+    }
     const matches = await page.getByText(sentinel, { exact: false }).all();
     const visible = await Promise.all(matches.map((match) => match.evaluate((node) => {
       const disclosure = node.closest('details:not([open])');

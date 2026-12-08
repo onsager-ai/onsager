@@ -15,7 +15,11 @@ function fixture(defect, autoLoad) {
     main { padding: 12px; }
     h1 { margin: 0; font-size: 24px; }
     #progress { position: absolute; top: 0; inset-inline: 0; height: 2px; background: currentColor; }
-    ${defect === 'moves' ? '#progress { animation: drift 1s linear infinite } @keyframes drift { to { transform: translateX(20px) } }' : ''}
+    @keyframes pulse { to { opacity: 0.5; } }
+    @media (prefers-reduced-motion: no-preference) {
+      #progress { animation: pulse 1s ease-in-out infinite alternate; }
+    }
+    ${defect === 'moves' ? '#progress { animation: pulse 1s ease-in-out infinite alternate; }' : ''}
     [hidden] { display: none; }
   </style>
   <header data-ui-topbar>
@@ -33,11 +37,15 @@ function fixture(defect, autoLoad) {
     <button id="refresh">Refresh</button><button id="refresh-extra">Refresh extra</button>
     <details id="announcements" ${defect === 'expanded' ? 'open' : ''} ${defect === 'hidden-announcement' ? 'hidden' : ''}>
       <summary>${announcementTitle}</summary>
-      <p>${defect === 'expanded' ? 'More details' : sentinels.join(' ')}</p>
+      <p title="${defect === 'expanded' ? '' : sentinels[1]}">${defect === 'expanded' ? 'More details' : sentinels.join(' ')}</p>
     </details>
     ${defect === 'markdown' ? `<p>${sentinels[0]}</p>` : ''}
     ${defect === 'id' ? `<button aria-label="${sentinels[1]}">Open</button>` : ''}
     ${defect === 'file' ? `<p>${sentinels[2]}</p>` : ''}
+    <button aria-describedby="report-help report-detail" ${defect === 'hidden-metadata' ? 'hidden' : ''}
+      title="${['title', 'hidden-metadata'].includes(defect) ? sentinels[1] : 'Open the report'}">Report</button>
+    <span id="report-help" hidden>View the latest report.</span>
+    <span id="report-detail" hidden>${['description', 'hidden-metadata'].includes(defect) ? sentinels[2] : 'Opens in this window.'}</span>
     <section id="status">
       ${defect === 'warning-empty' ? warning : ''}<span>Nothing needs you</span>
     </section>
@@ -81,8 +89,10 @@ function fixture(defect, autoLoad) {
       } catch {
         if (lastGood === undefined) {
           unavailable.hidden = defect === 'missing-unavailable';
+          stale.hidden = defect !== 'initial-failure-stale';
         } else {
           stale.hidden = defect === 'missing-stale';
+          unavailable.hidden = defect !== 'unavailable-with-prior-value';
         }
       } finally {
         pending--;
