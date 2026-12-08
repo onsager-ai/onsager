@@ -6,25 +6,32 @@ export const announcementTitle = 'Service note';
 export const sentinels = ['**Owner fixture detail**', 'ux-fixture-id-741', 'ops/ux-fixture-741.md'];
 const warning = '<svg data-icon="warning" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 15 14H1Z M8 5v4m0 2v1" fill="none" stroke="currentColor"/></svg>';
 
-function fixture(defect, autoLoad) {
-  const freshness = '<span data-ui-freshness="page">Updated just now</span>';
+function fixture(defect, autoLoad, progressPosition) {
+  const freshness = '<span id="page-freshness" data-ui-freshness="page">Updated just now</span>';
+  const position = {
+    'viewport-top': 'position: fixed; top: 0;',
+    'topbar-top': 'position: absolute; top: 0;',
+    'topbar-bottom': 'position: absolute; bottom: 0;',
+    'mid-page': 'position: fixed; top: 45vh;',
+  }[progressPosition];
   return `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
     body { margin: 0; font: 16px system-ui; }
-    header { display: flex; align-items: center; justify-content: space-between; padding: 4px 12px; }
+    header { position: relative; margin-top: 12px; display: flex; align-items: center; justify-content: space-between; padding: 4px 12px; }
     main { padding: 12px; }
     h1 { margin: 0; font-size: 24px; }
-    #progress { position: absolute; top: 0; inset-inline: 0; height: 2px; background: currentColor; }
+    #progress { ${position} inset-inline: 0; height: 2px; background: currentColor; }
     @keyframes pulse { to { opacity: 0.5; } }
     @media (prefers-reduced-motion: no-preference) {
       #progress { animation: pulse 1s ease-in-out infinite alternate; }
     }
     ${defect === 'moves' ? '#progress { animation: pulse 1s ease-in-out infinite alternate; }' : ''}
+    ${defect === 'second-freshness-row' ? 'header { flex-direction: column; }' : ''}
     [hidden] { display: none; }
   </style>
   <header data-ui-topbar>
     <div id="progress" hidden></div>
-    <h1 data-ui-topbar-slot="title">Overview</h1>
+    <h1 id="page-title" data-ui-topbar-slot="title">Overview</h1>
     ${defect === 'moved-freshness' ? '' : freshness}
   </header>
   ${defect === 'moved-freshness' ? freshness : ''}
@@ -96,7 +103,8 @@ function fixture(defect, autoLoad) {
         }
       } finally {
         pending--;
-        progress.hidden = pending === 0 || defect === 'first-response-hides-progress';
+        progress.hidden = pending === 0 || defect === 'first-response-hides-progress' ||
+          (extra && defect === 'newer-response-hides-progress');
       }
     }
 
@@ -110,11 +118,11 @@ function fixture(defect, autoLoad) {
   </script>`;
 }
 
-export async function ownerFixture(page, defect = '', { autoLoad = false } = {}) {
+export async function ownerFixture(page, defect = '', { autoLoad = false, progressPosition = 'viewport-top' } = {}) {
   const url = `${origin}/overview`;
   await page.route(url, (route) => route.fulfill({
     contentType: 'text/html',
-    body: fixture(defect, autoLoad),
+    body: fixture(defect, autoLoad, progressPosition),
   }));
   return {
     open: () => page.goto(url),

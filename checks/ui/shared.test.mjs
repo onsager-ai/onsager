@@ -211,6 +211,19 @@ for (const engine of [chromium, webkit]) {
       });
     }
 
+    for (const defect of ['', 'second-freshness-row']) {
+      ownerCase(`UI-25 page freshness with product selectors: ${defect || 'pass'}`, async (page) => {
+        const target = await ownerFixture(page, defect);
+        await target.open();
+        const run = assertTopbarFreshness(page, {
+          titleSelector: '#page-title',
+          freshnessSelector: '#page-freshness',
+        });
+        if (defect) await assert.rejects(run, /UI-25 page freshness must share the title row/);
+        else await run;
+      });
+    }
+
     for (const reducedMotion of ['reduce', 'no-preference']) {
       for (const [defect, reason] of [
         ['', null],
@@ -239,6 +252,40 @@ for (const engine of [chromium, webkit]) {
           else await run;
         });
       }
+    }
+
+    for (const [progressPosition, edge, completionOrder, defect, reason] of [
+      ['topbar-top', 'top', 'older-first'],
+      ['topbar-bottom', 'topbar-bottom', 'older-first'],
+      ['topbar-bottom', 'topbar-bottom', 'newer-first'],
+      ['mid-page', 'top', 'older-first', '', /must be a thin line at the top/],
+      ['mid-page', 'topbar-bottom', 'newer-first', '', /must be a thin line at the bottom edge of the topbar/],
+      ['topbar-bottom', 'topbar-bottom', 'newer-first', 'newer-response-hides-progress', /progress line disappeared/],
+    ]) {
+      ownerCase(`UI-14 ${progressPosition} (${edge}, ${completionOrder}): ${defect || (reason ? 'reject' : 'pass')}`, async (page) => {
+        const target = await ownerFixture(page, defect, { progressPosition });
+        await target.open();
+        const settledRequests = [];
+        const recordSettlement = (refresh) => ({
+          ...refresh,
+          async settled(request) {
+            assert.equal(request.url(), refresh.url);
+            await refresh.settled();
+            settledRequests.push(refresh.url);
+          },
+        });
+        const run = assertRefreshProgress(page, {
+          ...target, edge, completionOrder,
+          first: recordSettlement(target.first), second: recordSettlement(target.second),
+        });
+        if (reason) await assert.rejects(run, reason);
+        else {
+          await run;
+          const expected = [target.first.url, target.second.url];
+          if (completionOrder === 'newer-first') expected.reverse();
+          assert.deepEqual(settledRequests, expected);
+        }
+      });
     }
 
     for (const [defect, reason] of [

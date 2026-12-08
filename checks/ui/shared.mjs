@@ -535,6 +535,7 @@ async function withHeldRefreshes(page, run) {
       return async (reply) => {
         await request.fulfill(reply);
         pending.delete(cancel);
+        return request.request();
       };
     });
   } finally {
@@ -670,13 +671,15 @@ export async function assertRefreshKeepsValue(page, {
 export async function assertTopbarFreshness(page, {
   bar = page.locator('[data-ui-topbar]'),
   content = page.getByRole('main'),
+  titleSelector = slot('title'),
+  freshnessSelector = '[data-ui-freshness="page"]',
   updatedText = /^Updated(?:\s|…)/iu,
 } = {}) {
   const rule = 'UI-25';
   const row = await visibleBox(bar, `${rule} expected one visible topbar`);
-  const title = await visibleBox(bar.locator(slot('title')), `${rule} expected the page title`);
+  const title = await visibleBox(bar.locator(titleSelector), `${rule} expected the page title`);
   const main = await visibleBox(content, `${rule} expected substantive content`);
-  const freshness = bar.locator('[data-ui-freshness="page"]').and(bar.getByText(updatedText));
+  const freshness = bar.locator(freshnessSelector).and(bar.getByText(updatedText));
   const update = await readableLabel(freshness, `${rule} page freshness belongs in the topbar`);
   assert(update.x >= row.x - tolerance && update.x + update.width <= row.x + row.width + tolerance &&
     update.y >= row.y - tolerance && update.y + update.height <= row.y + row.height + tolerance &&
@@ -692,14 +695,17 @@ export async function assertTopbarFreshness(page, {
     }, main.y);
     assert(!aboveContent, `${rule} standalone freshness row above content`);
   }
-  assert.equal(await page.locator('[data-ui-freshness="page"]:visible').count(), 1,
+  assert.equal(await page.locator(freshnessSelector).and(page.locator(':visible')).count(), 1,
     `${rule} expected one page freshness label`);
 }
 
 export async function assertRefreshProgress(page, {
   progress, bar = page.locator('[data-ui-topbar]'), first, second,
+  edge = 'top', completionOrder = 'older-first',
 }) {
   const rule = 'UI-14';
+  assert(['top', 'topbar-bottom'].includes(edge), `${rule} unknown progress edge ${edge}`);
+  assert(['older-first', 'newer-first'].includes(completionOrder), `${rule} unknown completion order ${completionOrder}`);
   const line = page.locator(progress);
   async function checkLine() {
     const box = await visibleBox(line, `${rule} missing progress line with requests pending`);
@@ -711,9 +717,13 @@ export async function assertRefreshProgress(page, {
         (node.matches('progress') && style.appearance !== 'none');
     });
     assert(painted, `${rule} refresh progress line has no visible paint`);
-    assert(box.height <= 4 && box.width > box.height &&
-      Math.min(Math.abs(box.y), Math.abs(box.y - topbar.y)) <= tolerance,
-    `${rule} refresh progress must be a thin line at the top`);
+    const aligned = edge === 'topbar-bottom'
+      ? Math.abs(box.y + box.height - topbar.y - topbar.height) <= tolerance &&
+        box.x >= topbar.x - tolerance && box.x + box.width <= topbar.x + topbar.width + tolerance
+      : Math.min(Math.abs(box.y), Math.abs(box.y - topbar.y)) <= tolerance;
+    const placement = edge === 'topbar-bottom' ? 'at the bottom edge of the topbar' : 'at the top';
+    assert(box.height <= 4 && box.width > box.height && aligned,
+      `${rule} refresh progress must be a thin line ${placement}`);
     const moves = await line.evaluate((node) => matchMedia('(prefers-reduced-motion: reduce)').matches &&
       node.getAnimations({ subtree: true }).some((animation) => animation.playState === 'running'));
     assert(!moves, `${rule} refresh progress moves with reduced motion enabled`);
@@ -724,20 +734,23 @@ export async function assertRefreshProgress(page, {
     await observePaints(page);
     await checkLine();
     const stop = await observeRefresh(page, { selector: progress, kind: 'progress' });
-    let releaseSecond;
+    let remaining;
     try {
-      releaseSecond = await hold(second);
+      const releaseSecond = await hold(second);
       await checkLine();
-      await releaseFirst(first.reply);
-      await first.settled();
+      const requests = [[first, releaseFirst], [second, releaseSecond]];
+      if (completionOrder === 'newer-first') requests.reverse();
+      const [[completed, releaseCompleted], pending] = requests;
+      remaining = pending;
+      await completed.settled(await releaseCompleted(completed.reply));
       await observePaints(page);
       await checkLine();
     } finally {
       const violation = await stop();
       assert(!violation, `${rule} ${violation}`);
     }
-    await releaseSecond(second.reply);
-    await second.settled();
+    const [pending, releasePending] = remaining;
+    await pending.settled(await releasePending(pending.reply));
     await line.waitFor({ state: 'hidden' });
   });
 }
