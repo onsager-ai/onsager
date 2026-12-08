@@ -239,6 +239,7 @@ for (const engine of [chromium, webkit]) {
         .transparent { opacity:0 }</style><main>
         <p class="missing">Spend unavailable.</p>
         <p class="hidden">Spend unavailable <span class="transparent">Late billing sync</span></p>
+        <p class="display-hidden">Spend unavailable <span hidden>Late billing sync</span></p>
         <p class="sr">Spend unavailable <span class="sr-only">Late billing sync</span></p>
         <p class="punctuation">Spend unavailable <span>!!!</span></p>
         <p class="long">Spend unavailable ${'x'.repeat(190)} Late billing sync</p>
@@ -246,7 +247,7 @@ for (const engine of [chromium, webkit]) {
       const run = (selector, reason, required = false) => checkBlockInformation(page, {
         states: [{ id: selector, selector: `.${selector}`, state: 'unavailable', maxHeight: 48, reason, required }],
       });
-      for (const selector of ['missing', 'hidden', 'sr', 'punctuation']) {
+      for (const selector of ['missing', 'hidden', 'display-hidden', 'sr', 'punctuation']) {
         const { findings } = await run(selector, /(?:Late billing sync|!!!)/);
         assert.deepEqual(findings.map(({ code }) => code), ['unavailable-needs-visible-reason']);
       }

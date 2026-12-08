@@ -8,7 +8,8 @@ function visibleText(element) {
     let visible = true;
     for (let ancestor = node.parentElement; ancestor; ancestor = ancestor.parentElement) {
       const style = getComputedStyle(ancestor);
-      if (Number(style.opacity) === 0 || style.visibility === 'hidden' ||
+      if (!ancestor.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ||
+          Number(style.opacity) === 0 || style.visibility === 'hidden' ||
           style.clip !== 'auto' || style.clipPath !== 'none') {
         visible = false;
         break;
