@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { describe, test, before, after } from 'node:test';
 import { chromium, webkit } from 'playwright';
+import { checkBlockInformation } from './block-information.mjs';
 import {
   assertBottomBarClearance, assertIcons, assertMobileTabs, assertRouteCoverage,
   assertOwnerContent, assertRefreshKeepsValue, assertRefreshProgress, assertSharedShell, assertStatusIcon,
@@ -177,6 +178,58 @@ for (const engine of [chromium, webkit]) {
         await run(page);
       });
     });
+
+    const blockBindings = {
+      states: [
+        { id: 'queue-empty', selector: '.empty', state: 'empty', maxHeight: 48, fullCard: '.card', required: true },
+        { id: 'checks-ok', selector: '.ok', state: 'ok', maxHeight: 48, required: true },
+        { id: 'delivery-unavailable', selector: '.unavailable', state: 'unavailable', maxHeight: 48,
+          reason: '.reason', required: true },
+      ],
+      metrics: [
+        { key: 'PRs/all/today', selector: '.today-prs', required: true },
+        { key: 'PRs/all/7d', selector: '.weekly-prs', required: true },
+        { key: 'PRs/mine/today', selector: '.my-prs', required: true },
+        { key: 'goals/all/today', selector: '.today-goals', required: true },
+      ],
+    };
+
+    for (const broken of [false, true]) {
+      ownerCase(`block information ${broken ? 'reports each browser regression' : 'accepts compact and distinct blocks'}`,
+        async (page) => {
+          await page.setContent(`<style>.tall { min-height: 80px } .transparent { opacity: 0 }</style>
+            <main>
+              <div class="empty ${broken ? 'card' : ''}">No items queued</div>
+              <div class="ok ${broken ? 'tall' : ''}">All checks passed</div>
+              <div class="unavailable ${broken ? 'tall' : ''}">Spend unavailable
+                <span class="reason">Billing sync is late</span></div>
+              ${broken ? '<p class="unavailable">Spend unavailable <span class="reason" hidden>hidden explanation</span></p>' : ''}
+              <section class="card tall"><h2>Attention</h2><a href="#decision">Approve the release</a></section>
+              <p class="today-prs">3 merged PRs today</p>
+              ${broken ? '<p class="today-prs">Today: 3 PRs landed</p>' : ''}
+              <p class="today-prs" hidden>Hidden duplicate</p>
+              <div class="transparent"><p class="today-prs">Transparent duplicate</p></div>
+              <p class="weekly-prs">3 merged PRs this week</p>
+              <p class="my-prs">3 of my PRs merged today</p>
+              <p class="today-goals">3 goals completed today</p>
+            </main>`);
+          const result = await checkBlockInformation(page, blockBindings);
+          assert.deepEqual(result.findings.map(({ code, id, key }) => [code, id ?? key]), broken ? [
+            ['status-needs-compact-row', 'queue-empty'],
+            ['status-needs-compact-row', 'checks-ok'],
+            ['status-needs-compact-row', 'delivery-unavailable'],
+            ['unavailable-needs-visible-reason', 'delivery-unavailable'],
+            ['duplicate-metric', 'PRs/all/today'],
+          ] : []);
+          assert.equal(result.observations.find(({ key }) => key === 'PRs/all/today').blocks.length, broken ? 2 : 1);
+          if (broken) {
+            assert.equal(result.findings[0].card, true);
+            assert.equal(result.findings[1].height, 80);
+            assert.deepEqual(result.findings.at(-1).blocks.map(({ text }) => text),
+              ['3 merged PRs today', 'Today: 3 PRs landed']);
+          }
+        });
+    }
 
     for (const [defect, reason] of [
       ['', null],
