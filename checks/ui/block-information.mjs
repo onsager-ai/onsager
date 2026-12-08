@@ -1,27 +1,27 @@
 const visible = (scope, selector) => scope.locator(selector).and(scope.locator(':visible'));
 
-function visibleText(element) {
-  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-  const texts = [];
-  while (walker.nextNode()) {
-    const node = walker.currentNode;
-    let visible = true;
-    for (let ancestor = node.parentElement; ancestor; ancestor = ancestor.parentElement) {
-      const style = getComputedStyle(ancestor);
-      if (!ancestor.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ||
-          Number(style.opacity) === 0 || style.visibility === 'hidden' ||
-          style.clip !== 'auto' || style.clipPath !== 'none') {
-        visible = false;
-        break;
-      }
-      if (ancestor === element) break;
-    }
-    if (visible) texts.push(node.textContent);
-  }
-  return texts.join(' ').replace(/\s+/gu, ' ').trim();
-}
-
 function snapshot(elements) {
+  function visibleText(element) {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const texts = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      let visible = true;
+      for (let ancestor = node.parentElement; ancestor; ancestor = ancestor.parentElement) {
+        const style = getComputedStyle(ancestor);
+        if (!ancestor.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ||
+            Number(style.opacity) === 0 || style.visibility === 'hidden' ||
+            style.clip !== 'auto' || style.clipPath !== 'none') {
+          visible = false;
+          break;
+        }
+        if (ancestor === element) break;
+      }
+      if (visible) texts.push(node.textContent);
+    }
+    return texts.join(' ').replace(/\s+/gu, ' ').trim();
+  }
+
   return elements.flatMap((element) => {
     for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
       const style = getComputedStyle(ancestor);
