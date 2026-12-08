@@ -6,13 +6,15 @@ This dependency-free Node ESM generator creates monochrome `32×32` SVG marks. E
 
 ```sh
 node brand/logo-generator/generate.mjs --name Atlas
-node brand/logo-generator/generate.mjs --name Atlas --role product --motif radial-hub --theme dark --out ./atlas
+node brand/logo-generator/generate.mjs --name Atlas --role product --motif relay-bus --theme dark --out ./atlas
 node brand/logo-generator/generate.mjs --name Atlas --rects '[[14,2,4,4],[26,14,4,4],[14,26,4,4],[2,14,4,4]]' --theme currentColor --out ./atlas
 node brand/logo-generator/generate.mjs --manifest ./marks.jsonl --out ./marks
 node brand/logo-generator/generate.mjs --name Atlas --png --out ./atlas
 ```
 
-`--role` is an optional SHA-256 salt. The normalized name (Unicode NFKC, trimmed, whitespace-collapsed, and lowercased) plus that optional salt selects one of 32 fixed, balanced fallback arrangements. Repeated input produces the same geometry. `--motif` selects a named arrangement in `motifs.json`; `--rects` accepts a JSON array of `[x,y,width,height]` perimeter tuples. The mandatory core may be included in custom tuples. Named, custom, and fallback marks are checked against every entry in `reserved.json` using sorted rectangle tuples.
+`--role` is an optional SHA-256 salt. The normalized name (Unicode NFKC, trimmed, whitespace-collapsed, and lowercased) plus that optional salt selects one of 32 fixed, balanced fallback arrangements. Repeated input produces the same geometry. `--motif` selects a named arrangement in `motifs.json`; `--rects` accepts a JSON array of `[x,y,width,height]` perimeter tuples. The mandatory core may be included in custom tuples. Every `--motif` and `--rects` invocation checks `reserved.json` for collisions with other products and lanes, whether or not custom tuples include the core. A reserved geometry is allowed only when `--name` matches that entry's name, case-insensitively after normalization.
+
+`reserved.json` contains 10 grid marks: Onsager AI, Ostrom, Duhem, Semon, Tolmap, Kirzner, Agent Workbench, Follett, Brooks, and Peirce. Bespoke non-grid custom marks follow the exceptions in [`../monochrome-marks.md`](../monochrome-marks.md) and are not counted among these generator-reserved grid marks.
 
 A manifest is UTF-8 JSON Lines: one object per line, with `name` and optional `role`, `motif`, or `rects`. Each mark is written to a name-based subdirectory. `--theme auto` writes `logo.svg` using the light/dark system preference. `--theme light` and `--theme dark` write static `logo-light.svg` or `logo-dark.svg`. `--theme currentColor` writes a symbol-only `logo.svg`. The `--png` option exports 16, 32, and 64 px light and dark PNGs through an already-installed Playwright Chromium; it does not download dependencies.
 

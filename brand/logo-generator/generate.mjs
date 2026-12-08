@@ -42,14 +42,24 @@ function validRect(rect) {
   return gapX >= requiredClearance || gapY >= requiredClearance;
 }
 
-function validateRects(rects) {
-  if (!Array.isArray(rects) || rects.length < 4 || rects.length > 8 || !rects.every(validRect)) {
+function validateRects(rects, name) {
+  if (!Array.isArray(rects) || !rects.every(rect => Array.isArray(rect) && rect.length === 4 && rect.every(Number.isInteger))) {
     throw new Error('A perimeter motif must contain 4–8 valid 4 px bars or nodes');
   }
-  const normalized = rects.map(rect => [...rect]).sort((a, b) => {
+  const perimeter = rects.filter(rect => tupleKey([rect]) !== tupleKey([CORE]));
+  const normalized = perimeter.map(rect => [...rect]).sort((a, b) => {
     for (let i = 0; i < 4; i++) if (a[i] !== b[i]) return a[i] - b[i];
     return 0;
   });
+  const key = tupleKey([CORE, ...normalized]);
+  const reservedMark = reserved.find(item => tupleKey(item.rects) === key);
+  if (reservedMark) {
+    if (normalizeName(reservedMark.name) === normalizeName(name)) return normalized;
+    throw new Error('This mark is reserved');
+  }
+  if (normalized.length < 4 || normalized.length > 8 || !normalized.every(validRect)) {
+    throw new Error('A perimeter motif must contain 4–8 valid 4 px bars or nodes');
+  }
   for (let i = 0; i < normalized.length; i++) {
     for (let j = i + 1; j < normalized.length; j++) {
       const [ax, ay, aw, ah] = normalized[i];
@@ -57,8 +67,6 @@ function validateRects(rects) {
       if (ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah) throw new Error('Perimeter rectangles may not overlap');
     }
   }
-  const key = tupleKey([CORE, ...normalized]);
-  if (reserved.some(item => tupleKey(item.rects) === key)) throw new Error('This mark is reserved');
   return normalized;
 }
 
@@ -66,15 +74,12 @@ export function resolveRects({ name, role, motif, rects }) {
   if (rects !== undefined && motif !== undefined) throw new Error('Use either --motif or --rects, not both');
   let selected;
   if (rects !== undefined) {
-    if (Array.isArray(rects) && rects.some(rect => tupleKey([rect]) === tupleKey([CORE]))) {
-      if (reserved.some(item => tupleKey(item.rects) === tupleKey(rects))) throw new Error('This mark is reserved');
-      selected = rects.filter(rect => tupleKey([rect]) !== tupleKey([CORE]));
-    } else selected = rects;
+    selected = Array.isArray(rects) ? rects.filter(rect => tupleKey([rect]) !== tupleKey([CORE])) : rects;
   } else if (motif !== undefined) {
     selected = motifs[motif];
     if (!selected) throw new Error(`Unknown motif: ${motif}`);
   } else selected = fallbackRects(name, role);
-  return validateRects(selected);
+  return validateRects(selected, name);
 }
 
 function escapeXml(value) {
@@ -139,7 +144,7 @@ async function renderPng(dir, name, rects) {
         svg.setAttribute('width', pixels);
         svg.setAttribute('height', pixels);
       }, size);
-      await page.locator('svg').screenshot({ path: join(dir, `favicon-${size}-${theme}.png`) });
+      await page.locator('svg').screenshot({ path: join(dir, `favicon-${size}-${theme}.png`), omitBackground: true });
       await page.close();
     }
   } finally { await browser.close(); }
