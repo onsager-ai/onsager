@@ -32,7 +32,7 @@ A private companion keeps the same row IDs with exact locations, owners and dele
 
 | ID | Mechanism | Absorbing product and feature | Public need | Depends on | Check that proves it | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
-| chief-hourly-rollback | A disabled hourly intake task kept as rollback for the coordinator sweep | None; delete | Ours | coordinator-hourly | Exactly one hourly intake is active | 0 |
+| chief-hourly-rollback | A disabled hourly intake task kept as rollback for the coordinator sweep | None; keep as fallback until the coordinator role has been stable for a week, then delete | Ours | coordinator-hourly | Exactly one hourly intake is active | 0 |
 | coordinator-prompt-drift | The live hourly coordinator prompt still states superseded authority and scope rules | Config fix now; becomes coordinator-hourly | Ours | — | Prompt text matches the current coordinator rules | 0 |
 | schedule-registry | A hand-kept list of scheduled jobs, owners, hosts and end conditions, with stale entries | Ostrom: schedule registry showing desired against observed jobs | Yes | — | Missing, paused, rebound and extra jobs show as drift; an unknown cap stays unknown | 0 cleanup, 3 product |
 | queue-monitor | Queue length and oldest-age alerts built from replicated state | T3 Code: authoritative queue metric | Yes | — | Old queued runs don't inflate the live queue; an unavailable source differs from a verified zero | 0 fix, 6 product |
