@@ -113,6 +113,11 @@ export async function assertAnalyticsBreakdowns(page, { inventory, routes }) {
 
     const open = async () => {
       const url = new URL(route.url).href;
+      const current = page.url();
+      // Fragment navigation can retain the previous interaction state and return no response.
+      if ((current.includes('#') || url.includes('#')) && current.split('#')[0] === url.split('#')[0]) {
+        await page.goto('about:blank', { timeout });
+      }
       const response = await page.goto(url, { timeout });
       assert(response?.ok(), `UI-29 ${routeId} did not serve ${url} (${response?.status()})`);
       if (route.prepare) await route.prepare(page);

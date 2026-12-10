@@ -34,15 +34,19 @@ function fixture(path, defect) {
     [['Model', 'Orchid', defect === 'empty-segment' ? '' : 7], ['Route', 'Web', 12]], badge);
   const duration = fixtureChart('duration', 98, [['Host', 'East', 28]]);
   const jobs = fixtureChart('jobs', 20, [['Lane', 'Intake', 3]]);
-  const body = path === '/analytics' ? requests + duration +
-    (defect === 'extra-chart' ? fixtureChart('errors', 3, [['Route', 'Web', 2]]) : '') : jobs;
+  const views = {
+    '/analytics': requests + duration +
+      (defect === 'extra-chart' ? fixtureChart('errors', 3, [['Route', 'Web', 2]]) : ''),
+    '/stats': jobs,
+  };
+  const main = (route) => `<main id="${route.slice(1)}">
+    <div class="filters"><span class="key">Range</span> <span class="selected">Today</span></div>
+    ${views[route]}
+  </main>`;
 
   return `<!doctype html>
   <style>.total, .value { display: inline-block; min-width: 1ch; min-height: 1em; }</style>
-  <main id="${path.slice(1)}">
-    <div class="filters"><span class="key">Range</span> <span class="selected">Today</span></div>
-    ${body}
-  </main>
+  ${path === '/app' ? Object.keys(views).map(main).join('') : main(path)}
   <aside id="comparison" hidden><p>${defect === 'missing-period' ? 'More info' : 'vs same time yesterday'}</p></aside>
   <section id="detail" hidden>
     <h2></h2>
@@ -51,6 +55,11 @@ function fixture(path, defect) {
   </section>
   <script>
     const defect = ${JSON.stringify(defect)};
+    if (location.pathname === '/app') {
+      for (const view of document.querySelectorAll('main')) {
+        if ('#' + view.id !== location.hash) view.remove();
+      }
+    }
     document.addEventListener('click', ({ target }) => {
       const chart = target.closest('.chart');
       if (target.matches('.breakdown')) chart.querySelector('.choices').hidden = false;
@@ -129,11 +138,17 @@ for (const engine of [chromium, webkit]) {
 
     async function run(defect, options = bindings()) {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+      let loads = 0;
       try {
-        await page.route(`${origin}/**`, (route) => route.fulfill({
-          contentType: 'text/html',
-          body: fixture(new URL(route.request().url()).pathname, defect),
-        }));
+        await page.route(`${origin}/**`, (route) => {
+          const request = route.request();
+          if (request.isNavigationRequest()) loads += 1;
+          return route.fulfill({
+            status: defect === 'reset-http-error' && loads === 2 ? 503 : 200,
+            contentType: 'text/html',
+            body: fixture(new URL(request.url()).pathname, defect),
+          });
+        });
         return await assertAnalyticsBreakdowns(page, options);
       } finally {
         await page.close();
@@ -156,6 +171,20 @@ for (const engine of [chromium, webkit]) {
           assert.deepEqual(after, before);
         }
       }
+    });
+
+    test('reopens hash routes with fresh comparison and breakdown state', async () => {
+      const options = bindings();
+      options.routes.analytics.url = `${origin}/app#analytics`;
+      options.routes.stats.url = `${origin}/app#stats`;
+      for (const route of Object.values(options.routes)) {
+        route.prepare = async (page) => {
+          const openInteractions = page.locator('#comparison:visible, #detail:visible, [data-group]:visible');
+          assert.equal(await openInteractions.count(), 0, 'route reopened with visible interaction state');
+        };
+      }
+      assert.deepEqual(await run('', options), await run());
+      await assert.rejects(run('reset-http-error', options), /did not serve .* \(503\)/);
     });
 
     for (const [defect, message] of [
