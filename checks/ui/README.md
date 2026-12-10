@@ -123,6 +123,8 @@ const modelBreakdown = {
   expectedValue: '7',
   detail: '[role="dialog"]',
   detailLabel: 'h2',
+  detailValue: '[data-detail-value]',
+  expectedDetailValue: '3',
   filter: {
     key: 'Range', value: 'Today',
     before: { key: '#range-label', value: '#selected-range' },
@@ -133,7 +135,11 @@ const modelBreakdown = {
 
 The `added` group is relative to the chart. The checker reads its dimension
 label, clickable segment, and populated value after the interaction. The
-detail heading identifies the segment. The `before` filter selectors are
+detail heading identifies the segment. Each dimension requires a `detailValue`
+selector relative to the newly opened detail and a nonempty
+`expectedDetailValue` string derived from the fixture for that segment under
+the active filter. Bind the selector to a rendered data value that would
+differ if the drill ignored the filter. The `before` filter selectors are
 page-wide, and the `after` selectors are relative to the newly opened detail.
 Use `keyAttribute`, `valueAttribute`, or `segmentLabelAttribute` when a control
 exposes its key, value, or label as an attribute.
@@ -143,7 +149,8 @@ expected signed `delta`, an `openInfo(page, chart)` action, the `info` panel
 selector, its relative `periodSelector`, and the expected `period` text.
 For a textual unit such as `+2 pp`, supply `unit: 'pp'` and `delta: '+2 pp'`.
 
-The helper returns the observed values, comparison text, and filter pairs.
+The helper returns the observed segment and drill values, comparison text,
+and filter pairs.
 For Duhem v0.9.8, the product-owned Node adapter opens its ordinary Playwright
 context, calls the helper, writes the observations as a single JSON array on
 stdout, and exits nonzero on failure. Close the browser in a `finally` block.

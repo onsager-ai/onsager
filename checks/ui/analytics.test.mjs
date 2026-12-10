@@ -52,9 +52,14 @@ function fixture(path, defect) {
     <h2></h2>
     <span class="key">${defect === 'wrong-filter-key' ? 'Window' : 'Range'}</span>
     <span class="selected">${defect === 'lost-filter' ? 'All time' : 'Today'}</span>
+    <span class="detail-value"></span>
   </section>
   <script>
     const defect = ${JSON.stringify(defect)};
+    const detailValues = {
+      Today: { Orchid: 3, Web: 5, East: 11, Intake: 2 },
+      'All time': { Orchid: 21, Web: 36, East: 84, Intake: 9 },
+    };
     if (location.pathname === '/app') {
       for (const view of document.querySelectorAll('main')) {
         if ('#' + view.id !== location.hash) view.remove();
@@ -71,14 +76,18 @@ function fixture(path, defect) {
       if (target.matches('.info')) document.querySelector('#comparison').hidden = false;
       if (target.matches('.segment')) {
         const detail = document.querySelector('#detail');
-        detail.querySelector('h2').textContent = defect === 'wrong-detail' ? 'Other' : target.textContent;
+        const segment = target.textContent;
+        const activeRange = chart.closest('main').querySelector('.selected').textContent;
+        const range = defect === 'unfiltered-detail-data' ? 'All time' : activeRange;
+        detail.querySelector('h2').textContent = defect === 'wrong-detail' ? 'Other' : segment;
+        detail.querySelector('.detail-value').textContent = detailValues[range][segment];
         detail.hidden = false;
       }
     });
   </script>`;
 }
 
-function dimension(name, segmentLabel, expectedValue) {
+function dimension(name, segmentLabel, expectedValue, expectedDetailValue) {
   return {
     add: async (_page, chart) => {
       await chart.getByRole('button', { name: 'Add breakdown' }).click();
@@ -93,6 +102,8 @@ function dimension(name, segmentLabel, expectedValue) {
     expectedValue,
     detail: '#detail',
     detailLabel: 'h2',
+    detailValue: '.detail-value',
+    expectedDetailValue,
     filter: {
       key: 'Range', value: 'Today',
       before: { key: 'main .key', value: 'main .selected' },
@@ -112,19 +123,22 @@ function bindings() {
       analytics: {
         url: `${origin}/analytics`, ready: '#analytics', charts: '.chart',
         bindings: {
-          requests: chart('requests', '42', { Model: dimension('Model', 'Orchid', '7'), Route: dimension('Route', 'Web', '12') }, {
+          requests: chart('requests', '42', {
+            Model: dimension('Model', 'Orchid', '7', '3'),
+            Route: dimension('Route', 'Web', '12', '5'),
+          }, {
             day: {
               selector: '.delta', delta: '+12%',
               openInfo: (_page, requests) => requests.getByRole('button', { name: 'Comparison info' }).click(),
               info: '#comparison', periodSelector: 'p', period: 'vs same time yesterday',
             },
           }),
-          duration: chart('duration', '98', { Host: dimension('Host', 'East', '28') }),
+          duration: chart('duration', '98', { Host: dimension('Host', 'East', '28', '11') }),
         },
       },
       stats: {
         url: `${origin}/stats`, ready: '#stats', charts: '.chart',
-        bindings: { jobs: chart('jobs', '20', { Lane: dimension('Lane', 'Intake', '3') }) },
+        bindings: { jobs: chart('jobs', '20', { Lane: dimension('Lane', 'Intake', '3', '2') }) },
       },
     },
   };
@@ -162,8 +176,8 @@ for (const engine of [chromium, webkit]) {
       ]);
       const [requests] = observations;
       assert.deepEqual(requests.comparisons, [{ id: 'day', delta: '+12%', period: 'vs same time yesterday' }]);
-      assert.deepEqual(requests.dimensions.map(({ id, segment, value }) => [id, segment, value]), [
-        ['Model', 'Orchid', '7'], ['Route', 'Web', '12'],
+      assert.deepEqual(requests.dimensions.map(({ id, segment, value, detailValue }) => [id, segment, value, detailValue]), [
+        ['Model', 'Orchid', '7', '3'], ['Route', 'Web', '12', '5'],
       ]);
       for (const observation of observations) {
         for (const { before, after } of observation.dimensions) {
@@ -199,6 +213,7 @@ for (const engine of [chromium, webkit]) {
       ['wrong-detail', /opened the wrong segment/],
       ['wrong-filter-key', /detail filter key/],
       ['lost-filter', /detail filter value/],
+      ['unfiltered-detail-data', /UI-29 analytics\/requests\/Model detail value/],
       ['filter-lost-on-add', /before drill filter value/],
     ]) {
       test(`rejects ${defect}`, async () => {
@@ -218,6 +233,12 @@ for (const engine of [chromium, webkit]) {
       const missingDimension = bindings();
       delete missingDimension.routes.analytics.bindings.requests.dimensions.Route;
       await assert.rejects(run('', missingDimension), /dimensions bindings must match inventory/);
+      const missingDetailSelector = bindings();
+      delete missingDetailSelector.routes.analytics.bindings.requests.dimensions.Model.detailValue;
+      await assert.rejects(run('', missingDetailSelector), /detail value selector must be nonempty text/);
+      const missingDetailExpectation = bindings();
+      delete missingDetailExpectation.routes.analytics.bindings.requests.dimensions.Model.expectedDetailValue;
+      await assert.rejects(run('', missingDetailExpectation), /expected detail value must be nonempty text/);
       const aliasedCharts = bindings();
       aliasedCharts.routes.analytics.bindings.duration.selector = '#requests';
       await assert.rejects(run('', aliasedCharts), /chart.*bindings overlap/);

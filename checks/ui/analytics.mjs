@@ -83,6 +83,8 @@ async function observeFilter(scope, binding, expected, label) {
 }
 
 async function checkDimension(page, chart, binding, label) {
+  const detailValueSelector = requireText(binding.detailValue, `${label} detail value selector`);
+  const expectedDetailValue = requireText(binding.expectedDetailValue, `${label} expected detail value`);
   const added = visible(chart, binding.added);
   const segment = visible(added, binding.segment);
   const detail = visible(page, binding.detail);
@@ -98,7 +100,8 @@ async function checkDimension(page, chart, binding, label) {
   await segment.click({ timeout });
   await expectText(visible(detail, binding.detailLabel), segmentLabel, `${label} opened the wrong segment`);
   const after = await observeFilter(detail, binding.filter.after, before, `${label} detail`);
-  return { dimension, segment: segmentLabel, value: segmentValue, before, after };
+  const detailValue = await expectText(visible(detail, detailValueSelector), expectedDetailValue, `${label} detail value`);
+  return { dimension, segment: segmentLabel, value: segmentValue, detailValue, before, after };
 }
 
 export async function assertAnalyticsBreakdowns(page, { inventory, routes }) {
