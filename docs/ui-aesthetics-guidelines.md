@@ -82,6 +82,9 @@ See the [interface parity rules](interface-parity.md) for capabilities shared ac
 
 - **UI-29 — Break down analytics metrics and keep filters on drill-in.** On every product analytics or stats view, let people break each metric down by its applicable dimensions, such as time, lane, model, harness, route, and host. Let them add a dimension to a chart and drill into a populated segment while keeping the active filter. Show only the signed delta in a visible comparison badge. Put the comparison period in the info panel, for example “vs same time yesterday.” Apply the [analytics browser check](../checks/ui/README.md#analytics-breakdowns-and-comparisons). Source: owner decision 3503, 2026-12-10.
 
+- **UI-30 — All list and tab views of one collection use one item component.**\
+  **Why** — People can scan the same fields in the same places when they switch views. See the [UI-30 product check](../checks/ui/README.md#collection-item-components).
+
 ### Global topbar
 
 - **Shared layout within each app.** Every route uses its app's own shared shell, topbar, page header, and primary app navigation. Keep those components in the shared layout and pass each route's title, controls, and main content into it. Content sections may still have their own headings, contextual headers, and local navigation such as tabs. Apps choose their own components and appearance while using the same browser checks.

@@ -192,6 +192,12 @@ When a physical iPhone is available for a measured check:
 
 The checks use DOM state, rendered styles, and geometry. They verify the declared brand and icon family keys. Reviewers still assess whether the artwork matches those keys, whether each glyph suits its label, whether an omission is justified, and whether the chosen inline controls have the right priority. Product journeys verify what each control does after selection.
 
+### Collection item components
+
+UI-30 uses the product's browser gate. Verify the item structure on the default list, on other pages where the list is paginated, and in each populated tab. Check that switching tabs and returning to the list preserves the expected page. Review the source render paths to confirm that they call the same item component. Different source components can produce equivalent markup.
+
+The blog's [Duhem Site Gate](https://github.com/tikazyq/marvinzhang.dev/actions/workflows/duhem-site-gate.yml) runs the `en-blog-desktop` and `zh-blog-mobile` checks in `qa/marvinzhang-site-gate.vd.yml`. Its UI-30 coverage in [blog PR #217](https://github.com/tikazyq/marvinzhang.dev/pull/217) checks the first All card's fields and the absence of alternate article markup on the initial list. It checks a compact item in each category, the paginated All list's item count and order across the page boundary, and the URL on return to All. Those observations establish the rendered structure at the tested points. Source review traces All and the categories to the same `BlogPostCard` call.
+
 ## Verification Definitions for the browser primitives
 
 A consumer registers complete files from the pinned pack under `verifications:`
