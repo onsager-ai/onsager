@@ -84,6 +84,83 @@ For tall sheets, a downward drag over a scrolled content area must keep the shee
 - Use the default 28 CSS px short drag unless the component requires an explicit `snapBackDistancePx`. The check drags past the expected dismissal threshold of 140 CSS px or 48% of the sheet height, whichever is greater. Set `dismissDistancePx` to the product's threshold where it differs. Both gestures are clamped to the available space. `checkInternalScroll` defaults to true and tests that a downward drag keeps a tall, already scrolled sheet open.
 - Run Chromium and WebKit at phone widths such as 360 and 390 CSS px. The checker uses browser wheel input and pointer drags. Mobile WebKit disables Playwright wheel input, so the checker dispatches a wheel event and exercises the eligible scroll chain there. The metrics record this as `simulatedWheel`. It dispatches Touch Events for app handlers and checks the eligible scroll chain for an uncanceled touch pan. These touch probes model scroll eligibility and leave physical phone gesture and overscroll behavior for device checks. Cover the product's close button, Escape, backdrop tap, and reduced-motion behavior in its journeys.
 
+### Analytics breakdowns and comparisons
+
+Import [analytics.mjs](analytics.mjs) at a reviewed commit and call
+`assertAnalyticsBreakdowns(page, { inventory, routes })` with the product's
+Playwright page, populated release fixture, and a non-default active filter.
+The [shared fixtures](analytics.test.mjs) exercise the checker in Chromium and
+WebKit. Product coverage comes from running it against the product candidate.
+
+- Build `inventory` from the product's route and metric definitions and known
+  fixture state. Its shape is `{ routeId: { chartId: { dimensions, comparisons } } }`.
+  List each applicable dimension and expected visible comparison ID. Use
+  `comparisons: []` for charts without comparisons.
+- Each entry in `routes` supplies an absolute candidate `url`, a route-specific
+  `ready` CSS selector for the populated view, a broad `charts` selector that
+  discovers every chart, and `bindings` keyed by chart ID. The checker reopens
+  the route between journeys. An optional `prepare(page)` uses ordinary UI
+  actions to restore the initial chart layout and filter when needed.
+- Each chart binding supplies a chart `selector`, a relative `populated`
+  selector for the rendered metric value and its known `expectedValue`,
+  a broad relative `badges` selector, and `dimensions` and `comparisons` maps
+  keyed by the IDs in the inventory.
+
+For each dimension, bind the real control and the data it renders.
+
+```js
+const modelBreakdown = {
+  add: async (page, chart) => {
+    await chart.getByRole('button', { name: 'Add breakdown' }).click();
+    await page.getByRole('menuitem', { name: 'Model', exact: true }).click();
+  },
+  added: '[data-breakdown="model"]',
+  dimension: 'h3',
+  dimensionLabel: 'Model',
+  segment: 'button[data-segment="orchid"]',
+  segmentLabel: 'Orchid',
+  segmentValue: '[data-segment-value="orchid"]',
+  expectedValue: '7',
+  detail: '[role="dialog"]',
+  detailLabel: 'h2',
+  detailValue: '[data-detail-value]',
+  expectedDetailValue: '3',
+  filter: {
+    key: 'Range', value: 'Today',
+    before: { key: '#range-label', value: '#selected-range' },
+    after: { key: '[data-filter-label]', value: '[data-filter-value]' },
+  },
+};
+```
+
+The `added` group is relative to the chart. The checker reads its dimension
+label, clickable segment, and populated value after the interaction. The
+detail heading identifies the segment. Each dimension requires a `detailValue`
+selector relative to the newly opened detail and a nonempty
+`expectedDetailValue` string derived from the fixture for that segment under
+the active filter. Bind the selector to a rendered data value that would
+differ if the drill ignored the filter. The `before` filter selectors are
+page-wide, and the `after` selectors are relative to the newly opened detail.
+Use `keyAttribute`, `valueAttribute`, or `segmentLabelAttribute` when a control
+exposes its key, value, or label as an attribute.
+
+A comparison binding supplies the whole badge's relative `selector`, the
+expected signed `delta`, an `openInfo(page, chart)` action, the `info` panel
+selector, its relative `periodSelector`, and the expected `period` text.
+For a textual unit such as `+2 pp`, supply `unit: 'pp'` and `delta: '+2 pp'`.
+
+The helper returns the observed segment and drill values, comparison text,
+and filter pairs.
+For Duhem v0.9.8, the product-owned Node adapter opens its ordinary Playwright
+context, calls the helper, writes the observations as a single JSON array on
+stdout, and exits nonzero on failure. Close the browser in a `finally` block.
+Use a step named `analytics` with `cli/invoke` and the command
+`[node, qa/analytics-adapter.mjs]` in the product's UI-29 check. Run the VD
+from the product root against the populated candidate. Assert
+`$steps.analytics.outputs.exit_code == 0` and match
+`$steps.analytics.outputs.stdout` against `^\[\{"route":"[^"]+"` to require
+nonempty browser evidence. Duhem captures stdout in the run evidence.
+
 ### Ostrom
 
 Call the helpers from [`scripts/pwa-gate/journeys.mjs`](https://github.com/onsager-ai/ostrom/blob/main/scripts/pwa-gate/journeys.mjs) inside the existing `pwa-gate` Playwright contexts and run `bash scripts/pwa-gate/run.sh` with that gate's usual prerequisites. Pin the shared checkout in the gate and run it on every Ostrom pull request. Use real seeded routes for both themes at 360 and 390 px and desktop at 1280 px. The shared repository's fixture workflow runs independently of Ostrom's product gate.
